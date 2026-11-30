@@ -167,8 +167,7 @@ if [ "`$ok" != "1" ]; then
   echo '[NAS] FEHLER: Der Server antwortet nicht. Letzte Zeilen aus dem Container:'
   sudo $DK logs --tail 30 komplizen-protokolle 2>&1 || true
   echo '[NAS] Zurueck auf die vorige Fassung (von jedem Rechner, ohne Docker):'
-  echo '[NAS]   .
-ollback-nas.ps1'
+  echo '[NAS]   .\rollback-nas.ps1'
   exit 1
 fi
 echo '[NAS] Server antwortet.'
@@ -210,8 +209,7 @@ Write-Host ""
 Write-Host "=== Deploy abgeschlossen ===" -ForegroundColor Cyan
 Write-Host ""
 Write-Host "Ausgerollte Fassung: $Version" -ForegroundColor Gray
-Write-Host "Zurueckschalten:     .
-ollback-nas.ps1   (braucht kein Docker)" -ForegroundColor Gray
+Write-Host "Zurueckschalten:     .\rollback-nas.ps1   (braucht kein Docker)" -ForegroundColor Gray
 Write-Host ""
 Write-Host "App erreichbar unter:" -ForegroundColor White
 Write-Host "  http://${NasIp}:3000" -ForegroundColor Green
