@@ -1323,6 +1323,39 @@ git pull origin claude/protocol-tool-meetings-tIoZX
 .\update.ps1
 ```
 
+**Zurückschalten, wenn ein Deploy etwas kaputt gemacht hat:**
+```powershell
+.\rollback-nas.ps1
+```
+```powershell
+.\rollback-nas.ps1 a807b33
+```
+Ohne Angabe zeigt das Skript die Fassungen auf der NAS und welche gerade
+läuft; mit Angabe schaltet es auf diese zurück und prüft danach, ob der Server
+antwortet.
+
+Jeder Deploy legt das Image zweimal ab: als `latest` und unter dem
+Git-Kurz-Hash (ein Bau aus ungesichertem Arbeitsstand heißt `<hash>-offen`).
+Die jüngsten fünf Fassungen bleiben auf der NAS liegen. Zurückschalten hängt
+nur den Namen `latest` um und startet den Container neu, **braucht also kein
+Docker** und geht von jedem Rechner aus.
+
+Bis zum 30.11.2026 stand im Deploy ein `docker image prune -f`. Das warf genau
+das Image weg, das man im Fehlerfall braucht: Das vorige verlor beim Laden
+seinen Namen und galt damit als unbenutzt. Ging ein Deploy schief, gab es
+keinen Weg zurück, nur einen neuen Bau aus einem älteren Stand, und der
+braucht wieder Docker auf dem Arbeitsplatzrechner.
+
+**Fallstrick beim Ändern der Skripte:** Windows PowerShell hängt beim
+Durchreichen an `ssh` an die **letzte** Zeile ein Wagenrücklaufzeichen. Die
+Zeilen davor stellt das vorhandene `-replace` auf Unix-Enden um, diese eine
+nicht. Hieße sie `done`, suchte die Shell auf der NAS das Schleifenende
+vergeblich (`syntax error: unexpected end of file`). Beide Skripte enden
+deshalb auf eine Kommentarzeile.
+
+Was bei Ausfall von Rechner oder NAS zu tun ist, steht in
+[docs/NOTFALL.md](docs/NOTFALL.md).
+
 ---
 
 ## 14. Aktueller Stand
