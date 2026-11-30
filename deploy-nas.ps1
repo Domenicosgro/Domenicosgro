@@ -27,21 +27,48 @@ if (Test-Path $ConfigFile) {
 
 $ErrorActionPreference = "Stop"
 
+# ── Welche Fassung wird ausgerollt? ─────────────────────────────────────────
+# Jedes Image bekommt zusaetzlich zu "latest" den Git-Kurz-Hash als Namen.
+# Der Grund steht in docs/NOTFALL.md: Frueher hiess jedes Image nur "latest",
+# das vorige verlor damit seinen Namen und wurde von "image prune" geloescht.
+# Ging ein Deploy schief, gab es keinen Weg zurueck - nur einen neuen Bau aus
+# einem aelteren Stand, und der braucht wieder Docker auf diesem Rechner.
+# Jetzt liegen die letzten fuenf Fassungen auf der NAS und rollback-nas.ps1
+# schaltet in Sekunden zurueck, ohne Docker und von jedem Rechner aus.
+$Version = ""
+try { $Version = (& git rev-parse --short HEAD 2>$null | Select-Object -First 1) } catch { }
+if (-not $Version) {
+    Write-Host "  Kein Git-Stand erkennbar - die Fassung heisst 'unversioniert'." -ForegroundColor DarkYellow
+    $Version = "unversioniert"
+} else {
+    $Offen = (& git status --porcelain 2>$null)
+    if ($Offen) {
+        # Ein Deploy aus einem ungesicherten Arbeitsstand ist erlaubt, muss aber
+        # erkennbar bleiben: Sonst zeigt der Name auf einen Commit, der etwas
+        # anderes enthaelt als das, was laeuft.
+        $Version = "$Version-offen"
+        Write-Host "  ACHTUNG: nicht eingecheckte Aenderungen - Fassung heisst '$Version'." -ForegroundColor DarkYellow
+    }
+}
+
 Write-Host ""
 Write-Host "=== Komplizen Protokolle - Deploy auf NAS ===" -ForegroundColor Cyan
-Write-Host "  NAS:   $NasUser@$NasIp" -ForegroundColor Gray
-Write-Host "  Pfad:  $NasPath" -ForegroundColor Gray
+Write-Host "  NAS:     $NasUser@$NasIp" -ForegroundColor Gray
+Write-Host "  Pfad:    $NasPath" -ForegroundColor Gray
+Write-Host "  Fassung: $Version" -ForegroundColor Gray
 Write-Host ""
 
 # [1/4] Image bauen
 Write-Host "[1/4] Docker-Image bauen..." -ForegroundColor Yellow
-docker build -t "${ImageName}:latest" .
+docker build -t "${ImageName}:latest" -t "${ImageName}:${Version}" .
 if ($LASTEXITCODE -ne 0) { Write-Error "Build fehlgeschlagen"; exit 1 }
 Write-Host "      fertig" -ForegroundColor Green
 
 # [2/4] Image als .tar speichern
 Write-Host "[2/4] Image speichern..." -ForegroundColor Yellow
-docker save -o $TarFile "${ImageName}:latest"
+# Beide Namen in EINEM Archiv: Die Ebenen liegen nur einmal darin, das
+# Archiv wird dadurch nicht groesser.
+docker save -o $TarFile "${ImageName}:latest" "${ImageName}:${Version}"
 if ($LASTEXITCODE -ne 0) { Write-Error "docker save fehlgeschlagen"; exit 1 }
 $sizeMb = [math]::Round((Get-Item $TarFile).Length / 1MB, 0)
 Write-Host "      fertig ($sizeMb MB)" -ForegroundColor Green
@@ -98,8 +125,17 @@ sudo $DK stop komplizen-protokolle 2>/dev/null || true
 sudo $DK rm   komplizen-protokolle 2>/dev/null || true
 echo '[NAS] Lade neues Image...'
 sudo $DK load -i $TempNas
-echo '[NAS] Raeume veraltete Images auf...'
-sudo $DK image prune -f 2>/dev/null || true
+echo '[NAS] Raeume alte Fassungen auf (die juengsten fuenf bleiben)...'
+# Frueher stand hier "image prune -f". Das warf genau das Image weg, das man
+# im Fehlerfall braucht: Das vorige verlor beim Laden seinen Namen "latest",
+# galt damit als unbenutzt und war weg. Jetzt traegt jede Fassung ihren
+# eigenen Namen und bleibt liegen, bis fuenf neuere da sind.
+sudo $DK images --format '{{.Tag}} {{.CreatedAt}}' $ImageName 2>/dev/null | grep -v '^latest ' | sort -k2 -r | tail -n +6 | awk '{print `$1}' | while read -r alt; do
+  if [ -n "`$alt" ]; then
+    echo "[NAS]   entferne `$alt"
+    sudo $DK rmi "${ImageName}:`$alt" >/dev/null 2>&1 || true
+  fi
+done
 echo '[NAS] Pruefe docker-compose.yml auf fehlende Werte...'
 DC="$NasPath/docker-compose.yml"
 if ! grep -q SYNOLOGY_URL "`$DC" 2>/dev/null; then
@@ -130,10 +166,21 @@ done
 if [ "`$ok" != "1" ]; then
   echo '[NAS] FEHLER: Der Server antwortet nicht. Letzte Zeilen aus dem Container:'
   sudo $DK logs --tail 30 komplizen-protokolle 2>&1 || true
+  echo '[NAS] Zurueck auf die vorige Fassung (von jedem Rechner, ohne Docker):'
+  echo '[NAS]   .
+ollback-nas.ps1'
   exit 1
 fi
 echo '[NAS] Server antwortet.'
+echo '[NAS] Vorhandene Fassungen zum Zurueckschalten:'
+sudo $DK images --format '  {{.Tag}}  ({{.CreatedAt}})' $ImageName 2>/dev/null | grep -v '^  latest ' | sort -k2 -r | head -5
 echo '[NAS] Fertig.'
+# ende - diese Kommentarzeile muss die letzte bleiben.
+# Windows PowerShell haengt beim Durchreichen an ssh an die LETZTE Zeile ein
+# Wagenruecklaufzeichen an. Die Zeilen davor sind durch -replace schon auf
+# Unix-Enden umgestellt, diese eine nicht. Hiesse sie "done", suchte die Shell
+# auf der NAS das Schleifenende vergeblich: "syntax error: unexpected end of
+# file". Ein Kommentar vertraegt das Zeichen. (Gefunden am 30.11.2026.)
 "@
 
 # Windows-Zeilenenden (CRLF) auf Unix (LF) umstellen, sonst stolpert bash
@@ -161,6 +208,10 @@ Remove-Item $TarFile -ErrorAction SilentlyContinue
 
 Write-Host ""
 Write-Host "=== Deploy abgeschlossen ===" -ForegroundColor Cyan
+Write-Host ""
+Write-Host "Ausgerollte Fassung: $Version" -ForegroundColor Gray
+Write-Host "Zurueckschalten:     .
+ollback-nas.ps1   (braucht kein Docker)" -ForegroundColor Gray
 Write-Host ""
 Write-Host "App erreichbar unter:" -ForegroundColor White
 Write-Host "  http://${NasIp}:3000" -ForegroundColor Green
