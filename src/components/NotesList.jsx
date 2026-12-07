@@ -255,6 +255,7 @@ function NoteEmailModal({ note, contacts, allContacts, projectName, logoDataUrl,
   // Nachgetragene Adressen, je Teilnehmer, solange sie getippt werden.
   const [adressEntwurf, setAdressEntwurf] = useState({})
   const [subject,      setSubject]      = useState(`${NOTE_TYPES.find(t => t.value === note.type)?.label || 'Notiz'} – ${note.subject || 'Ohne Betreff'}`)
+  const [nachricht,    setNachricht]    = useState('')
   const [sending,      setSending]      = useState(false)
   const [sent,         setSent]         = useState(false)
   const [error,        setError]        = useState('')
@@ -336,7 +337,8 @@ function NoteEmailModal({ note, contacts, allContacts, projectName, logoDataUrl,
 
         const res = await fetch(`/api/notes/${note.id}/send-email`, {
           method: 'POST', headers: apiHeaders(),
-          body: JSON.stringify({ to: allTo.join(', '), subject, pdfBase64, pdfFilename }),
+          body: JSON.stringify({ to: allTo.join(', '), subject, pdfBase64, pdfFilename,
+                                 message: nachricht }),
         })
         if (!res.ok) { const d = await res.json(); setError(d.error || 'Fehler beim Senden.'); return }
         setSent(true)
@@ -345,7 +347,9 @@ function NoteEmailModal({ note, contacts, allContacts, projectName, logoDataUrl,
       finally { setSending(false) }
     } else {
       // Local mode: open mailto
-      const body = stripHtml(note.content)
+      // Lokal gibt es keinen Server, der die Mail baut: Der eigene Text
+      // steht deshalb oben im Entwurf, der Inhalt der Notiz darunter.
+      const body = [nachricht.trim(), stripHtml(note.content)].filter(Boolean).join('\n\n')
       const mailto = `mailto:${allTo.join(',')}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
       window.open(mailto)
       setSending(false)
@@ -369,6 +373,24 @@ function NoteEmailModal({ note, contacts, allContacts, projectName, logoDataUrl,
           <div>
             <label className="text-xs font-medium text-gray-700 block mb-1">Betreff</label>
             <input className="input" value={subject} onChange={e => setSubject(e.target.value)} />
+          </div>
+
+          {/* Eigener Text. Steht er da, ersetzt er den Vorlagensatz der
+              Mail – sonst liest es sich wie ein Serienbrief. */}
+          <div>
+            <label className="text-xs font-medium text-gray-700 block mb-1">
+              Nachricht <span className="text-gray-400 font-normal">(optional)</span>
+            </label>
+            <textarea
+              className="input text-sm h-20"
+              placeholder="z. B. „anbei wie besprochen die Notiz von heute. Rückmeldungen bitte bis Freitag."
+              value={nachricht}
+              onChange={e => setNachricht(e.target.value)}
+            />
+            <p className="text-xs text-gray-400 mt-1">
+              Steht hier etwas, ersetzt es den Standardsatz der Mail. Anrede,
+              Notiz und PDF-Anlage bleiben.
+            </p>
           </div>
 
           {/* Teilnehmer der Besprechung – die Empfänger */}

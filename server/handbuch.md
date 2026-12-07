@@ -595,6 +595,12 @@ Darunter:
 | **Aus Kontaktdatenbank ergänzen** | dasselbe projektübergreifend, über die Suche |
 | **Weitere Empfänger** | eine Adresse von Hand |
 
+**Nachricht.** Ganz oben im Fenster steht ein Feld für ein paar eigene Zeilen,
+zum Beispiel „anbei wie besprochen die Notiz von heute, Rückmeldungen bitte bis
+Freitag". Schreiben Sie etwas hinein, steht es in der Mail anstelle des
+Standardsatzes. Anrede, Notiz und PDF-Anlage bleiben, wie sie sind. Lassen Sie
+das Feld leer, ändert sich nichts gegenüber früher.
+
 Ganz unten steht in einer Zeile, an wen die Notiz wirklich geht. Lesen Sie die
 vor dem Senden.
 

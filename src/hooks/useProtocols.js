@@ -3,6 +3,7 @@ import { emptyProtocol, uid } from '../utils'
 import { attachmentStore } from '../attachmentStore'
 import { subscribeToServerEvents } from '../serverEvents'
 import { assertSaveOk } from '../serverSaveError'
+import { merkeEigenen, istEigenes, istAelter } from './selbstEcho'
 
 const STORAGE_KEY = 'bb_protocols_v1'
 const API_PATH    = '/api/protocols'
@@ -64,6 +65,9 @@ async function serverSave(protocols) {
     if (!_sk.has(p.id)) {
       // New record. Netzwerk-Aussetzer tolerieren (fetch wirft) – Server-Antworten
       // NICHT verschlucken: eine 401 (Sitzung abgelaufen) muss sichtbar werden.
+      // Vor dem Senden merken, nicht danach: Das Echo ueber SSE ist oft
+      // schneller als die Antwort. Begruendung in selbstEcho.js.
+      merkeEigenen('protocol', p.id, p.updatedAt)
       let res
       try {
         res = await fetch(API_PATH, { method: 'POST', headers: apiHeaders(), body: JSON.stringify(p) })
@@ -79,6 +83,7 @@ async function serverSave(protocols) {
       }
     } else if (p.updatedAt !== _st.get(p.id)) {
       // Modified record
+      merkeEigenen('protocol', p.id, p.updatedAt)
       const version = _sv.get(p.id) || 1
       let res
       try {
@@ -239,6 +244,7 @@ export function useProtocols() {
       }
 
       // create / update — skip if we already have this exact version (self-echo)
+      if (istEigenes('protocol', event.id, event.updatedAt)) return
       if (event.updatedAt && _st.get(event.id) === event.updatedAt) return
 
       try {
@@ -253,6 +259,8 @@ export function useProtocols() {
           const idx = prev.findIndex(p => p.id === data.id)
           if (idx === -1) return [data, ...prev]
           if (prev[idx].updatedAt === data.updatedAt) return prev
+          // Aelteres nie ueber Neueres: siehe selbstEcho.js.
+          if (istAelter(data.updatedAt, prev[idx].updatedAt)) return prev
           return prev.map((p, i) => i === idx ? data : p)
         })
       } catch (e) {

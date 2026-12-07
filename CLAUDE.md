@@ -1105,6 +1105,15 @@ Teilnehmer.
 Die Maßnahmen-E-Mail des Protokolls (`ProtocolEmailModal`) ist davon
 unberührt; dort entscheidet weiterhin der Verteiler.
 
+**Eigener Text beim Versand.** Das Feld „Nachricht" geht als `message` an
+`POST /api/notes/:id/send-email`. Steht etwas darin, **ersetzt** es den
+Vorlagensatz (`noteTpl.intro`) – ein persönlicher Satz und darunter noch „Im
+Anhang finden Sie die Notiz" liest sich wie ein Serienbrief. Anrede, Inhalt,
+Punkte und PDF-Anlage bleiben unverändert. Der Text wird mit `esc()`
+entschärft und Zeilenumbrüche werden zu `<br>`: Er kommt aus einem einfachen
+Eingabefeld, nicht aus einem Editor, und darf kein HTML in die Mail tragen.
+Im lokalen Betrieb (ohne Server) steht er oben im `mailto:`-Entwurf.
+
 ### Zuständigkeit für mehrere Personen
 `src/components/PersonenFeld.jsx` – Chips statt eines einzelnen Namens.
 
@@ -1256,6 +1265,45 @@ Print/PDF (`window.print()`, `@page A4`).
 ---
 
 ## 11. Bekannte Fallstricke
+
+### Das eigene SSE-Echo (gefunden 07.12.2026)
+`src/hooks/selbstEcho.js`, benutzt von `useNotes`, `useProtocols`, `useProjects`.
+
+**Symptom:** Beim Tippen hakt die Oberfläche, und der Cursor springt ans Ende
+des Eingabefeldes. Vereinzelt fehlen die zuletzt getippten Zeichen.
+
+**Ursache:** Jede Änderung geht nach 400 ms Schreibpause an den Server, der
+sie über SSE an **alle** Browser zurückruft, auch an den Absender. Erkannt
+wurde das eigene Echo an `_st`, dem Zeitstempel des zuletzt **bestätigten**
+Schreibvorgangs. Der steht aber erst fest, wenn die Antwort da ist, und das
+Echo ist schneller: Der Server sendet es, bevor er antwortet.
+
+```
+t0  Schreibpause → PATCH mit Stand A geht raus
+t1  Echo für A trifft ein; _st steht noch auf dem Stand davor → Vergleich daneben
+t2  der Browser holt die Notiz und bekommt A
+t3  inzwischen wurde weitergetippt, lokal steht B
+t4  A ersetzt B  →  Zeichen weg, Cursor ans Ende
+```
+
+**Gemessen** an einem echten Server, zehn Zeichen mit je 450 ms Abstand:
+vorher **12** Rückholungen der eigenen Notiz, nachher **0**.
+
+**Zwei Vorkehrungen, beide nötig:**
+1. `merkeEigenen` wird aufgerufen, **bevor** geschrieben wird – damit ist das
+   Echo erkennbar, egal wie schnell es zurückkommt.
+2. `istAelter` verhindert grundsätzlich, dass ein älterer Stand einen neueren
+   überschreibt. Das deckt auch die Fälle ab, die durch Punkt 1 fallen.
+
+`_st` bleibt, wofür es da ist: zu entscheiden, **ob** gespeichert werden muss.
+Es vorab zu setzen wäre der naheliegende, aber falsche Weg – eine
+fehlgeschlagene Anfrage würde dann nie wiederholt.
+
+Der Rich-Text-Editor fing den Fall schon länger ab (`RichTextEditor.jsx` setzt
+nichts von außen, solange er den Fokus hat). Deshalb fiel es vor allem in den
+einfachen Eingabefeldern auf – während der Editor im selben Moment still die
+letzten Zeichen verlor.
+
 
 ### `server/node_modules` darf nie ins Abbild (26.11.2026)
 `.dockerignore` enthielt `node_modules/`. **Dieses Muster trifft nur den Ordner

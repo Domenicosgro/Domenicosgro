@@ -4885,7 +4885,7 @@ app.post('/api/notes/:id/send-email', requireAuth, async (req, res) => {
   try {
     const note = db.notes.get(req.params.id)
     if (!note) return res.status(404).json({ error: 'Notiz nicht gefunden.' })
-    const { to, subject, pdfBase64, pdfFilename } = req.body
+    const { to, subject, pdfBase64, pdfFilename, message } = req.body
     if (!to) return res.status(400).json({ error: '"to" erwartet.' })
     if (!mailer.mailerStatus().configured) return res.status(400).json({ error: 'E-Mail-Versand nicht konfiguriert.' })
 
@@ -4905,6 +4905,16 @@ app.post('/api/notes/:id/send-email', requireAuth, async (req, res) => {
     const mailSubject = subject || applyTpl(noteTpl.subject, noteVars)
     const introText   = applyTpl(noteTpl.intro, noteVars)
     const greeting    = noteTpl.greeting || 'Guten Tag,'
+
+    // Eigener Text des Absenders. Steht er da, ERSETZT er den Vorlagensatz:
+    // Ein persoenlicher Satz und darunter noch "Im Anhang finden Sie die
+    // Notiz" liest sich wie ein Serienbrief. Absatzumbrueche bleiben, HTML
+    // wird entschaerft - der Text kommt aus einem Eingabefeld, nicht aus
+    // einem Editor.
+    const eigenerText = String(message || '').trim().slice(0, 4000)
+    const eigenerHtml = eigenerText
+      ? esc(eigenerText).replace(/\r?\n/g, '<br>')
+      : ''
 
     // Aufgaben der Notiz: wer etwas tun soll, soll es in der Mail sehen und
     // nicht im Fließtext suchen muessen.
@@ -4950,7 +4960,7 @@ app.post('/api/notes/:id/send-email', requireAuth, async (req, res) => {
         </td></tr>
         <tr><td style="padding:28px 36px 12px 36px;">
           <p style="margin:0;font-size:15px;color:${FARBE.dark};">${esc(greeting)}</p>
-          <p style="margin:10px 0 0 0;color:#4B5563;">${esc(introText)}</p>
+          <p style="margin:10px 0 0 0;color:#4B5563;">${eigenerHtml || esc(introText)}</p>
           ${pdfBase64 ? `<p style="margin:10px 0 0 0;color:#4B5563;">Die <strong>${esc(typeLabel)}</strong> ist dieser E-Mail als <strong>PDF-Anlage</strong> beigefügt.</p>` : ''}
         </td></tr>
         ${participantsHtml}

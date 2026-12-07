@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { emptyNote } from '../utils'
 import { subscribeToServerEvents } from '../serverEvents'
+import { merkeEigenen, istEigenes, istAelter } from './selbstEcho'
 
 const STORAGE_KEY = 'bb_notes_v1'
 const API_PATH    = '/api/notes'
@@ -49,6 +50,9 @@ async function serverSave(notes) {
   for (const n of notes) {
     if (!_sk.has(n.id)) {
       try {
+        // Vor dem Senden merken, nicht danach: Das Echo ist oft schneller als
+        // die Antwort. Begruendung in selbstEcho.js.
+        merkeEigenen('note', n.id, n.updatedAt)
         const res = await fetch(API_PATH, { method: 'POST', headers: apiHeaders(), body: JSON.stringify(n) })
         if (res.ok) {
           const { version } = await res.json()
@@ -57,6 +61,7 @@ async function serverSave(notes) {
       } catch {}
     } else if (n.updatedAt !== _st.get(n.id)) {
       try {
+        merkeEigenen('note', n.id, n.updatedAt)
         const version = _sv.get(n.id) || 1
         const res = await fetch(`${API_PATH}/${n.id}`, {
           method: 'PATCH', headers: apiHeaders(),
@@ -124,6 +129,7 @@ export function useNotes() {
         _sk.delete(event.id); _sv.delete(event.id); _st.delete(event.id)
         return
       }
+      if (istEigenes('note', event.id, event.updatedAt)) return
       if (event.updatedAt && _st.get(event.id) === event.updatedAt) return
       try {
         const res = await fetch(`${API_PATH}/${event.id}`, { headers: apiHeaders() })
@@ -135,6 +141,10 @@ export function useNotes() {
           const idx = prev.findIndex(n => n.id === data.id)
           if (idx === -1) return [data, ...prev]
           if (prev[idx].updatedAt === data.updatedAt) return prev
+          // Was hier liegt, ist neuer als das, was der Server schickt: Es
+          // wird gerade getippt und ist noch nicht gespeichert. Nicht
+          // ueberschreiben - sonst sind die letzten Zeichen weg.
+          if (istAelter(data.updatedAt, prev[idx].updatedAt)) return prev
           return prev.map((n, i) => i === idx ? data : n)
         })
       } catch {}

@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { emptyProject, uid } from '../utils'
 import { subscribeToServerEvents } from '../serverEvents'
+import { merkeEigenen, istEigenes, istAelter } from './selbstEcho'
 import { assertSaveOk } from '../serverSaveError'
 
 const STORAGE_KEY = 'bb_projects_v1'
@@ -63,6 +64,9 @@ async function serverSave(projects) {
     if (!_sk.has(p.id)) {
       // Netzwerk-Aussetzer tolerieren (fetch wirft) – Server-Antworten NICHT
       // verschlucken: eine 401 (Sitzung abgelaufen) muss sichtbar werden.
+      // Vor dem Senden merken, nicht danach: Das Echo ueber SSE ist oft
+      // schneller als die Antwort. Begruendung in selbstEcho.js.
+      merkeEigenen('project', p.id, p.updatedAt)
       let res
       try {
         res = await fetch(API_PATH, { method: 'POST', headers: apiHeaders(), body: JSON.stringify(p) })
@@ -77,6 +81,7 @@ async function serverSave(projects) {
         assertSaveOk(res, 'Projekt speichern')   // wirft → wird als Speicherfehler gemeldet
       }
     } else if (p.updatedAt !== _st.get(p.id)) {
+      merkeEigenen('project', p.id, p.updatedAt)
       const version = _sv.get(p.id) || 1
       let res
       try {
@@ -204,6 +209,7 @@ export function useProjects() {
       }
 
       // create / update — skip self-echo
+      if (istEigenes('project', event.id, event.updatedAt)) return
       if (event.updatedAt && _st.get(event.id) === event.updatedAt) return
 
       try {
@@ -223,6 +229,8 @@ export function useProjects() {
           const idx = prev.findIndex(p => p.id === data.id)
           if (idx === -1) return [data, ...prev]
           if (prev[idx].updatedAt === data.updatedAt) return prev
+          // Aelteres nie ueber Neueres: siehe selbstEcho.js.
+          if (istAelter(data.updatedAt, prev[idx].updatedAt)) return prev
           return prev.map((p, i) => i === idx ? data : p)
         })
       } catch (e) {
