@@ -93,7 +93,7 @@ export function buildNotePrintHtml(note, contact, projectName, logoDataUrl, clie
   const metaHtml = metaRows.map(([k, v]) => `
     <tr>
       <td style="padding:1mm 6mm 1mm 0;font-size:7pt;text-transform:uppercase;letter-spacing:.05em;color:#777;white-space:nowrap;vertical-align:top;width:30mm;">${k}</td>
-      <td style="padding:1mm 0;font-size:9pt;color:#000;vertical-align:top;">${v}</td>
+      <td style="padding:1mm 0;font-size:9pt;color:#000;vertical-align:top;overflow-wrap:anywhere;">${v}</td>
     </tr>`).join('')
 
   // Notizinhalt ist bereits HTML (RichTextEditor) → direkt einbetten
@@ -129,7 +129,7 @@ export function buildNotePrintHtml(note, contact, projectName, logoDataUrl, clie
           <td style="padding:1.5mm 2mm 1.5mm 0;border-bottom:1px solid #e5e5e5;vertical-align:top;color:#777;">${esc(String(a.no || ''))}</td>
           ${mitThema ? `<td style="padding:1.5mm 2mm;border-bottom:1px solid #e5e5e5;vertical-align:top;font-weight:bold;">${esc(a.topic || '')}</td>` : ''}
           <td style="padding:1.5mm 2mm;border-bottom:1px solid #e5e5e5;vertical-align:top;">${esc(a.description)}</td>
-          <td style="padding:1.5mm 2mm;border-bottom:1px solid #e5e5e5;vertical-align:top;">${esc(a.responsible || '–')}</td>
+          <td style="padding:1.5mm 2mm;border-bottom:1px solid #e5e5e5;vertical-align:top;overflow-wrap:anywhere;">${esc(a.responsible || '–')}</td>
           <td style="padding:1.5mm 2mm;border-bottom:1px solid #e5e5e5;vertical-align:top;">${a.deadline ? formatDate(a.deadline) : '–'}</td>
           <td style="padding:1.5mm 0 1.5mm 2mm;border-bottom:1px solid #e5e5e5;vertical-align:top;">${esc(STATUS_TEXT[a.status] || a.status || '')}</td>
         </tr>`).join('')}</tbody>

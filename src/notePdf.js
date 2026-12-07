@@ -1,4 +1,7 @@
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
+// Umbruch in eigener Datei: nur so laesst er sich mit echten
+// Schriftmassen pruefen (scripts/pruefe-notizpdf.mjs).
+import { wrapText, personenZeilen } from './pdfText'
 import { NOTE_TYPES, formatDate } from './utils'
 
 function extractHtmlImages(html) {
@@ -31,25 +34,6 @@ function stripHtmlForPdf(html) {
     .trim()
 }
 
-function wrapText(text, font, fontSize, maxWidth) {
-  const lines = []
-  for (const para of text.split('\n')) {
-    if (!para.trim()) { lines.push(''); continue }
-    const words = para.split(/\s+/)
-    let line = ''
-    for (const word of words) {
-      const candidate = line ? `${line} ${word}` : word
-      if (font.widthOfTextAtSize(candidate, fontSize) > maxWidth && line) {
-        lines.push(line)
-        line = word
-      } else {
-        line = candidate
-      }
-    }
-    if (line) lines.push(line)
-  }
-  return lines
-}
 
 // format: 'hoch' (alles hochkant) | 'gemischt' (Text hoch, Punkte quer) | 'quer'
 export async function buildNotePdf(note, contact, projectName, logoDataUrl, clientLogoDataUrl = null, format = 'gemischt') {
@@ -156,10 +140,20 @@ export async function buildNotePdf(note, contact, projectName, logoDataUrl, clie
   const ROW_H   = 14
 
   for (const [k, v] of metaRows) {
-    ensureSpace(ROW_H)
+    // Lange Werte (Projektname, Firma mit Zusatz, Adresse) brauchen einen
+    // Umbruch. Ohne ihn lief die Zeile ueber den rechten Rand hinaus und bei
+    // der naechsten Zeichnung uebereinander.
+    const wertBreite = PAGE_W - MARGIN - VALUE_X
+    const zeilen = personenZeilen(v, fontReg, 9, wertBreite)
+    const wirklich = zeilen.length ? zeilen : ['–']
+    ensureSpace(Math.max(ROW_H, wirklich.length * 11 + 3))
     page.drawText(k.toUpperCase(), { x: MARGIN, y, size: 6.5, font: fontReg, color: rgb(0.47, 0.47, 0.47) })
-    page.drawText(String(v), { x: VALUE_X, y, size: 9, font: fontReg, color: rgb(0, 0, 0) })
-    y -= ROW_H
+    let zy = y
+    for (const z of wirklich) {
+      page.drawText(z, { x: VALUE_X, y: zy, size: 9, font: fontReg, color: rgb(0, 0, 0) })
+      zy -= 11
+    }
+    y = Math.min(y - ROW_H, zy - 3)
   }
 
   y -= 8
@@ -210,6 +204,9 @@ export async function buildNotePdf(note, contact, projectName, logoDataUrl, clie
       ? { nr: MARGIN, text: MARGIN + 14, wer: PAGE_W - MARGIN - 230, frist: PAGE_W - MARGIN - 110, status: PAGE_W - MARGIN - 52 }
       : { nr: MARGIN, text: MARGIN + 14, wer: PAGE_W - MARGIN - 150, frist: PAGE_W - MARGIN -  78, status: PAGE_W - MARGIN - 36 }
     const TEXT_W = SP.wer - SP.text - 8
+    // Die Spalte „Zustaendig" endet dort, wo „Frist" beginnt. Sechs Punkte
+    // Luft dazwischen, sonst kleben die Spalten aneinander.
+    const WER_W  = SP.frist - SP.wer - 6
 
     page.drawText('PUNKTE', { x: MARGIN, y, size: 6.5, font: fontReg, color: rgb(0.47, 0.47, 0.47) })
     y -= 14
@@ -227,7 +224,8 @@ export async function buildNotePdf(note, contact, projectName, logoDataUrl, clie
       const themaZeilen = (a.topic || '').trim()
         ? wrapText(a.topic.trim(), fontBold, 9, TEXT_W) : []
       const zeilen = wrapText(a.description || '', fontReg, 9, TEXT_W)
-      ensureSpace(Math.max(14, (themaZeilen.length + zeilen.length) * 12 + 4))
+      const werVoraus = personenZeilen(a.responsible, fontReg, 8, WER_W).length || 1
+      ensureSpace(Math.max(14, (themaZeilen.length + zeilen.length) * 12 + 4, werVoraus * 10 + 4))
       const kopf = y
       page.drawText(String(a.no || ''), { x: SP.nr, y: kopf, size: 9, font: fontReg, color: rgb(0.47, 0.47, 0.47) })
       let zy = kopf
@@ -239,12 +237,22 @@ export async function buildNotePdf(note, contact, projectName, logoDataUrl, clie
         page.drawText(z, { x: SP.text, y: zy, size: 9, font: fontReg, color: rgb(0, 0, 0) })
         zy -= 12
       }
-      page.drawText(a.responsible || '–', { x: SP.wer, y: kopf, size: 8, font: fontReg, color: rgb(0, 0, 0) })
+      // Eine Person je Zeile, umbrochen auf die Spaltenbreite. Vorher stand
+      // hier ein drawText ohne Umbruch - mehrere Zustaendige malten sich
+      // dadurch ueber Frist und Status.
+      const werZeilen = personenZeilen(a.responsible, fontReg, 8, WER_W)
+      let wy = kopf
+      for (const z of (werZeilen.length ? werZeilen : ['–'])) {
+        page.drawText(z, { x: SP.wer, y: wy, size: 8, font: fontReg, color: rgb(0, 0, 0) })
+        wy -= 10
+      }
       page.drawText(a.deadline ? a.deadline.split('-').reverse().join('.') : '–',
         { x: SP.frist, y: kopf, size: 8, font: fontReg, color: rgb(0, 0, 0) })
       page.drawText(STATUS_TEXT[a.status] || a.status || '',
         { x: SP.status, y: kopf, size: 8, font: fontReg, color: rgb(0, 0, 0) })
-      y = Math.min(zy, kopf - 12) - 4
+      // Die Zeile ist so hoch wie ihre hoechste Spalte - sonst schriebe die
+      // naechste Zeile in die Zustaendigen der vorigen hinein.
+      y = Math.min(zy, wy, kopf - 12) - 4
       page.drawLine({ start: { x: MARGIN, y: y + 8 }, end: { x: PAGE_W - MARGIN, y: y + 8 }, thickness: 0.3, color: rgb(0.9, 0.9, 0.9) })
     }
   }

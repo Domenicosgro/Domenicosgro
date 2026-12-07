@@ -175,6 +175,7 @@ Domenicosgro/
 │   ├── planVorschau.js            # PDF → PNG im Browser, pdfjs wird nachgeladen
 │   ├── maengelliste.js            # Mängelliste als Dokument (Anlage zur Abnahme)
 │   ├── druckSeiten.js             # Seitenumbruch von Hand: Fußzeile mit Logos und „Seite x von y“
+│   ├── pdfText.js                 # Zeilenumbruch fürs PDF – ohne ihn malt Text über den Nachbarn
 │   ├── contactUsage.jsx           # wie oft ein Kontakt genutzt wird → Reihenfolge der Vorschläge
 │   │
 │   ├── components/
@@ -1265,6 +1266,41 @@ Print/PDF (`window.print()`, `@page A4`).
 ---
 
 ## 11. Bekannte Fallstricke
+
+### Im PDF fällt kein Text ab (gefunden 07.12.2026)
+`src/pdfText.js`, Prüfung `npm run pruefe:notizpdf`.
+
+**Symptom:** Im Ausdruck standen zwei Texte übereinander, als hätte jemand
+zweimal auf dieselbe Zeile geschrieben.
+
+**Ursache:** In einem PDF gibt es keinen Textfluss. Was `drawText` an eine
+Position zeichnet, steht dort – auch wenn es zu breit ist. Es fällt nicht ab,
+es wird nicht abgeschnitten, es wird **über den Nachbarn gemalt**. Die Spalte
+„Zuständig" der Punktetabelle wurde ohne Umbruch gezeichnet; seit eine
+Zuständigkeit mehrere Personen tragen kann (`PersonenFeld`, Werte wie
+`A (Firma) · B (Firma)`), lief sie regelmäßig quer über Frist und Status.
+Dieselbe Lücke in den Kopfzeilen (Projekt, Kontakt, E-Mail).
+
+**Regel:** Jeder Wert, der in eine Spalte gezeichnet wird, geht vorher durch
+`wrapText` oder `personenZeilen` aus `src/pdfText.js`, und die Zeilenhöhe
+richtet sich nach der **höchsten** Spalte der Zeile, nicht nach der ersten.
+
+- `wrapText` bricht auch ein einzelnes Wort, das allein zu breit ist (lange
+  E-Mail-Adresse, „Bauunternehmung-Mustermann-und-Söhne-GmbH"). Ohne das hilft
+  der Umbruch nichts.
+- `personenZeilen` trennt zuerst an den Personen (`·`) und bricht erst dann
+  um: Eine Person je Zeile liest sich in einer Tabelle besser als ein
+  Fließtext, der mitten im Namen umbricht. Für Werte ohne `·` ist es ein
+  gewöhnlicher Umbruch, deshalb passt es auch für Projektnamen und Firmen.
+- `src/pdfText.js` hat **bewusst keine weiteren Importe**: nur so lässt sich
+  der Umbruch in einer Prüfung mit den echten Schriftmaßen aufrufen
+  (`scripts/pruefe-notizpdf.mjs` misst mit `widthOfTextAtSize`, ob jede
+  erzeugte Zeile in ihre Spalte passt – auch der Fall aus dem Ausdruck).
+
+Im HTML-Ausdruck gibt es das Problem nicht, dort fließt der Text. Die
+Wertzellen haben trotzdem `overflow-wrap:anywhere` bekommen, damit auch ein
+überlanges Wort nicht aus der Zelle läuft.
+
 
 ### Das eigene SSE-Echo (gefunden 07.12.2026)
 `src/hooks/selbstEcho.js`, benutzt von `useNotes`, `useProtocols`, `useProjects`.
