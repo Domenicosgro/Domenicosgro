@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { ArrowLeft, Plus, Trash2, Send, Mail, Phone, ChevronDown, Printer,
          FileText, Phone as PhoneIcon, Users, Search, X, Check, Loader,
-         LayoutTemplate, Save, AlertCircle } from 'lucide-react'
+         LayoutTemplate, Save, AlertCircle, AlertTriangle } from 'lucide-react'
 import { formatDate, NOTE_TYPES, NOTE_TEMPLATES, emptyNote, uid,
          applyNoteTemplate, noteToTemplate } from '../utils'
 import RichTextEditor from './RichTextEditor'
@@ -234,20 +234,66 @@ const TYPE_ICONS = {
 }
 
 // ── Email Modal ───────────────────────────────────────────────────────────────
-function NoteEmailModal({ note, contacts, allContacts, projectName, logoDataUrl, clientLogoDataUrl, onClose }) {
-  // Teilnehmer mit E-Mail vorab auswählen
-  const participantEmails = (note.participants ?? []).map(p => p.email).filter(Boolean)
+// ── Wer die Notiz bekommt ────────────────────────────────────────────────────
+//
+// **Die Teilnehmer der Besprechung sind die Empfänger.** Alles andere ist
+// Nacharbeit: Wer am Tisch saß, steht schon in der Notiz, und dieselbe Liste
+// im Versandfenster noch einmal zusammenzuklicken ist die Art Fleißarbeit,
+// bei der jedes Mal jemand vergessen wird.
+//
+// Vorangehakt waren die Teilnehmer schon vorher, nur sah man es nicht: Das
+// Fenster zeigte zwei Kontaktlisten, aber nirgends die Teilnehmer. Und wer
+// keine Adresse hinterlegt hatte, fiel ohne ein Wort heraus. Beides ist jetzt
+// anders - die Teilnehmer stehen oben, und eine fehlende Adresse wird
+// benannt und lässt sich an Ort und Stelle nachtragen.
+function NoteEmailModal({ note, contacts, allContacts, projectName, logoDataUrl, clientLogoDataUrl, onUpdate, onClose }) {
+  const participants      = note.participants ?? []
+  const participantEmails = participants.map(p => p.email).filter(Boolean)
   const [recipients,   setRecipients]   = useState(() => [...new Set(participantEmails)])
   const [customEmail,  setCustomEmail]  = useState('')
   const [dbSearch,     setDbSearch]     = useState('')
+  // Nachgetragene Adressen, je Teilnehmer, solange sie getippt werden.
+  const [adressEntwurf, setAdressEntwurf] = useState({})
   const [subject,      setSubject]      = useState(`${NOTE_TYPES.find(t => t.value === note.type)?.label || 'Notiz'} – ${note.subject || 'Ohne Betreff'}`)
   const [sending,      setSending]      = useState(false)
   const [sent,         setSent]         = useState(false)
   const [error,        setError]        = useState('')
 
-  const contactsWithEmail = contacts.filter(c => c.email)
-  const linkedContact     = [...(contacts ?? []), ...(allContacts ?? [])]
+  const linkedContact = [...(contacts ?? []), ...(allContacts ?? [])]
     .find(c => c.id === note.linkedContactId) ?? null
+
+  // Wer oben schon steht - als Teilnehmer oder als Gesprächspartner -,
+  // erscheint in den Listen darunter nicht noch einmal. Sonst stünde derselbe
+  // Mensch zweimal im Fenster, einmal angehakt und einmal nicht, und man traut
+  // der Anzeige nicht mehr.
+  const teilnehmerAdressen = new Set(
+    participants.map(p => (p.email || '').trim().toLowerCase()).filter(Boolean))
+  const schonOben = new Set(teilnehmerAdressen)
+  if (linkedContact?.email) schonOben.add(linkedContact.email.trim().toLowerCase())
+
+  const contactsWithEmail = contacts.filter(
+    c => c.email && !schonOben.has(c.email.trim().toLowerCase()))
+
+  // Teilnehmer ohne hinterlegte Adresse. Die sind der eigentliche Grund für
+  // diesen Abschnitt: Sie waren dabei, bekommen die Notiz aber nicht, und das
+  // darf nicht unbemerkt passieren.
+  const ohneAdresse = participants.filter(p => !p.email)
+
+  const adresseNachtragen = (teilnehmer) => {
+    const schluessel = contactKey(teilnehmer)
+    const adresse = (adressEntwurf[schluessel] || '').trim()
+    if (!adresse.includes('@')) return
+    // In die Notiz zurückschreiben, nicht nur in dieses Fenster: Beim nächsten
+    // Mal ist die Adresse da, und sie steht auch im Ausdruck.
+    if (onUpdate) {
+      onUpdate(note.id, {
+        participants: participants.map(
+          x => contactKey(x) === schluessel ? { ...x, email: adresse } : x),
+      })
+    }
+    setRecipients(prev => prev.includes(adresse) ? prev : [...prev, adresse])
+    setAdressEntwurf(a => ({ ...a, [schluessel]: '' }))
+  }
 
   // Kontaktdatenbank (projektübergreifend) – nur mit E-Mail, gefiltert per Suche
   const dbContacts = useMemo(() => {
@@ -255,6 +301,7 @@ function NoteEmailModal({ note, contacts, allContacts, projectName, logoDataUrl,
     const projectEmails = new Set(contactsWithEmail.map(c => (c.email || '').toLowerCase()))
     return (allContacts ?? [])
       .filter(c => c.email && !projectEmails.has(c.email.toLowerCase()))
+      .filter(c => !schonOben.has(c.email.trim().toLowerCase()))
       .filter(c => !q || (c.name || '').toLowerCase().includes(q) || (c.company || '').toLowerCase().includes(q) || (c.email || '').toLowerCase().includes(q))
       .slice(0, 50)
   }, [allContacts, contactsWithEmail, dbSearch])
@@ -324,10 +371,97 @@ function NoteEmailModal({ note, contacts, allContacts, projectName, logoDataUrl,
             <input className="input" value={subject} onChange={e => setSubject(e.target.value)} />
           </div>
 
+          {/* Teilnehmer der Besprechung – die Empfänger */}
+          {participants.length > 0 && (
+            <div>
+              <p className="text-xs font-medium text-gray-700 mb-2 flex items-center gap-1.5">
+                <Users size={12} /> Teilnehmer der Besprechung
+              </p>
+              <div className="border border-brand-100 divide-y divide-gray-100 max-h-56 overflow-y-auto">
+                {participants.map(teilnehmer => {
+                  const schluessel = contactKey(teilnehmer)
+                  const name = teilnehmer.name || teilnehmer.company || teilnehmer.email
+                  if (!teilnehmer.email) {
+                    return (
+                      <div key={schluessel} className="px-3 py-2 bg-amber-50/60">
+                        <div className="flex items-center gap-2">
+                          <AlertTriangle size={12} className="text-amber-600 flex-shrink-0" />
+                          <span className="text-sm text-gray-900">{name}</span>
+                          {teilnehmer.company && teilnehmer.name && (
+                            <span className="text-xs text-gray-400">{teilnehmer.company}</span>
+                          )}
+                        </div>
+                        <div className="flex gap-2 mt-1.5 pl-5">
+                          <input
+                            className="input flex-1 text-xs py-1"
+                            placeholder="E-Mail-Adresse nachtragen…"
+                            value={adressEntwurf[schluessel] || ''}
+                            onChange={e => setAdressEntwurf(a => ({ ...a, [schluessel]: e.target.value }))}
+                            onKeyDown={e => e.key === 'Enter' && adresseNachtragen(teilnehmer)}
+                          />
+                          <button className="btn-secondary text-xs px-2 py-1"
+                                  onClick={() => adresseNachtragen(teilnehmer)}>
+                            Übernehmen
+                          </button>
+                        </div>
+                      </div>
+                    )
+                  }
+                  return (
+                    <label key={schluessel}
+                           className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="w-4 h-4 accent-brand-600 flex-shrink-0"
+                        checked={recipients.includes(teilnehmer.email)}
+                        onChange={() => toggleContact(teilnehmer.email)}
+                      />
+                      <div className="flex-1 min-w-0">
+                        <span className="text-sm text-gray-900">{name}</span>
+                        <span className="text-xs text-gray-400 ml-1.5">{teilnehmer.email}</span>
+                      </div>
+                    </label>
+                  )
+                })}
+              </div>
+              {ohneAdresse.length > 0 && (
+                <p className="text-xs text-amber-700 mt-1.5">
+                  {ohneAdresse.length === 1
+                    ? 'Für einen Teilnehmer ist keine Adresse hinterlegt – ohne sie bekommt er die Notiz nicht.'
+                    : `Für ${ohneAdresse.length} Teilnehmer ist keine Adresse hinterlegt – ohne sie bekommen sie die Notiz nicht.`}
+                  {' '}Nachgetragene Adressen stehen auch beim nächsten Mal wieder da.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* Gesprächspartner – bewusst NICHT vorangehakt. Bei einer
+              Telefonnotiz ist er die Gegenseite; sie zu beschicken ist eine
+              Entscheidung, kein Automatismus. Hier steht sie als ein Klick. */}
+          {linkedContact?.email && !teilnehmerAdressen.has(linkedContact.email.trim().toLowerCase()) && (
+            <div>
+              <p className="text-xs font-medium text-gray-700 mb-2">Gesprächspartner</p>
+              <label className="flex items-center gap-3 px-3 py-2 border border-gray-200 hover:bg-gray-50 cursor-pointer">
+                <input
+                  type="checkbox"
+                  className="w-4 h-4 accent-brand-600 flex-shrink-0"
+                  checked={recipients.includes(linkedContact.email)}
+                  onChange={() => toggleContact(linkedContact.email)}
+                />
+                <div className="flex-1 min-w-0">
+                  <span className="text-sm text-gray-900">{linkedContact.name || linkedContact.company}</span>
+                  <span className="text-xs text-gray-400 ml-1.5">{linkedContact.email}</span>
+                </div>
+              </label>
+            </div>
+          )}
+
           {/* Kontakte mit E-Mail */}
           {contactsWithEmail.length > 0 && (
             <div>
-              <p className="text-xs font-medium text-gray-700 mb-2">Empfänger (Projektkontakte)</p>
+              <p className="text-xs font-medium text-gray-700 mb-2">
+                {participants.length > 0 ? 'Weitere aus den Projektkontakten' : 'Empfänger (Projektkontakte)'}
+              </p>
               <div className="border border-gray-200 divide-y divide-gray-100 max-h-44 overflow-y-auto">
                 {contactsWithEmail.map(c => (
                   <label key={c.id} className="flex items-center gap-3 px-3 py-2 hover:bg-gray-50 cursor-pointer">
@@ -1122,6 +1256,7 @@ export default function NotesList({ notes, projectContacts, allContacts, project
           projectName={projectName}
           logoDataUrl={logoDataUrl}
           clientLogoDataUrl={clientLogoDataUrl}
+          onUpdate={onUpdate}
           onClose={() => setShowEmailModal(false)}
         />
       )}

@@ -1079,6 +1079,32 @@ Vorgabe ist das Projekt; die Wahl bleibt in `localStorage` unter
   verknüpfte Kontakt wird deshalb in **beiden** Töpfen gesucht, sonst wäre ein
   Kontakt aus der Datenbank nach dem Neuladen wieder namenlos.
 
+### Die Teilnehmer sind die Empfänger der Notiz
+`NoteEmailModal` in `NotesList.jsx`.
+
+Wer am Tisch saß, steht schon in der Notiz. Dieselbe Liste im Versandfenster
+noch einmal zusammenzuklicken ist die Art Fleißarbeit, bei der jedes Mal
+jemand vergessen wird. Vorangehakt waren die Teilnehmer schon länger, **nur
+sah man es nicht**: Das Fenster zeigte zwei Kontaktlisten und nirgends die
+Teilnehmer.
+
+- Oben ein eigener Abschnitt **Teilnehmer der Besprechung**, alle mit Adresse
+  angehakt.
+- **Ohne Adresse fällt niemand mehr still heraus.** Diese Teilnehmer stehen
+  gelb unterlegt in derselben Liste, mit einem Feld zum Nachtragen.
+  `adresseNachtragen` schreibt die Adresse über `onUpdate` **in die Notiz
+  zurück** – sie ist damit beim nächsten Mal da und steht im Ausdruck. Darunter
+  zählt eine Zeile, für wie viele noch eine fehlt.
+- Der **Gesprächspartner** steht in einem eigenen Abschnitt und ist bewusst
+  **nicht** vorangehakt: Bei einer Telefonnotiz ist er die Gegenseite, und sie
+  zu beschicken ist eine Entscheidung.
+- `schonOben` hält die Adressen zusammen, die oben schon stehen; die Listen
+  darunter lassen sie weg. Sonst stünde derselbe Mensch zweimal im Fenster,
+  einmal angehakt und einmal nicht, und man traut der Anzeige nicht mehr.
+
+Die Maßnahmen-E-Mail des Protokolls (`ProtocolEmailModal`) ist davon
+unberührt; dort entscheidet weiterhin der Verteiler.
+
 ### Zuständigkeit für mehrere Personen
 `src/components/PersonenFeld.jsx` – Chips statt eines einzelnen Namens.
 

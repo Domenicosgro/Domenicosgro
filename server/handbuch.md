@@ -572,6 +572,32 @@ eingetippt; **Enter** übernimmt den Namen.
 stehen dann als kleine Felder nebeneinander; das x daneben entfernt einen
 wieder. Im Ausdruck erscheinen sie durch · getrennt.
 
+### Notiz verschicken: die Teilnehmer sind die Empfänger
+
+**„Per E-Mail senden"** schickt die Notiz als PDF an die Besprechungsrunde.
+Dafür müssen Sie niemanden mehr zusammensuchen: Oben im Fenster stehen die
+**Teilnehmer der Besprechung**, alle angehakt. Wen Sie ausnehmen wollen, haken
+Sie ab.
+
+Hat ein Teilnehmer **keine E-Mail-Adresse** hinterlegt, steht er trotzdem in
+der Liste, gelb unterlegt, mit einem Feld daneben. Tragen Sie die Adresse dort
+ein und klicken Sie **Übernehmen** — er bekommt die Notiz, und die Adresse
+bleibt bei ihm stehen, auch für das nächste Mal und für den Ausdruck. Unter
+der Liste steht, für wie viele Teilnehmer noch eine Adresse fehlt. Vorher fiel
+genau dieser Fall still unter den Tisch.
+
+Darunter:
+
+| | |
+|---|---|
+| **Gesprächspartner** | bei einer Telefonnotiz die Gegenseite. **Nicht** vorangehakt: ob die Gegenseite Ihre Notiz bekommt, ist eine Entscheidung, kein Automatismus. Ein Klick genügt. |
+| **Weitere aus den Projektkontakten** | wer nicht in der Besprechung war, die Notiz aber bekommen soll |
+| **Aus Kontaktdatenbank ergänzen** | dasselbe projektübergreifend, über die Suche |
+| **Weitere Empfänger** | eine Adresse von Hand |
+
+Ganz unten steht in einer Zeile, an wen die Notiz wirklich geht. Lesen Sie die
+vor dem Senden.
+
 ### Punkte in einer Notiz (Akten- und Telefonnotizen)
 
 Unter dem Inhalt einer Notiz steht **„Punkte dieser Notiz"** — eine Tabelle:
