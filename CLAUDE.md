@@ -1297,6 +1297,28 @@ Gezeigt wird der Bezug in: Maßnahmenliste im Editor (Badge), Maßnahmen-
 (erste Angabe der Metazeile), Word-Export (eigene Spalte „Punkt") und in der
 Aufgaben-E-Mail an den Zuständigen.
 
+### Seit wann es eine Maßnahme gibt
+`emptyActionItem().createdAt` und `massnahmeErstellt` in `src/utils.js`.
+
+Maßnahmen hatten **kein Datumsfeld**. Neu angelegte bekommen seit Dezember
+2026 `createdAt` — und zwar, wie der Protokollpunkt, das Datum der
+**Besprechung**, nicht den Zeitpunkt der Eingabe. Bei Vor- und Nachbereitung
+stünde sonst ein Tag da, an dem niemand darüber gesprochen hat. Beim
+Übernehmen bleibt es stehen: Die Frage lautet „seit wann steht das drin",
+nicht „wann wurde es zuletzt kopiert".
+
+**Für Altdaten wird hergeleitet.** `massnahmeErstellt` verfolgt die
+Übernahmekette über `carriedFromId` zurück bis zu dem Protokoll, in dem die
+Maßnahme zuerst stand, und nimmt dessen Besprechungsdatum. Ohne das stünde
+bei jeder übernommenen Altmaßnahme das Datum der aktuellen Sitzung — also
+gerade bei denen falsch, die am längsten mitlaufen und bei denen die Frage am
+häufigsten aufkommt. Die Suche hat einen Ringschutz; eine abgerissene Kette
+endet beim letzten bekannten Datum.
+
+Gezeigt in der Maßnahmenliste (Editor und seitliches Panel) und in der
+Maßnahmen-Übersicht, jeweils als „erstellt TT.MM.JJJJ", sowie in der
+Aufgaben-E-Mail.
+
 ## 11. Bekannte Fallstricke
 
 ### Im PDF fällt kein Text ab (gefunden 07.12.2026)

@@ -3,7 +3,7 @@ import { ArrowLeft, AlertTriangle, CheckSquare, Square, Filter, X, Lock, BarChar
          Mail, Send, Loader, ChevronDown, ChevronRight, Check, Box, Eye, ClipboardCheck } from 'lucide-react'
 import { ACTION_STATUSES, PRIORITIES, ACTION_ARTEN, formatDate, buildProtocolNo, getChainNo,
          statusBadge, priorityBadge, artBadge, emptyActionItem,
-         supersededActionIds, isMirrorAction, punktLabel } from '../utils'
+         supersededActionIds, isMirrorAction, punktLabel, massnahmeErstellt } from '../utils'
 import brand from '../brand'
 import FreimeldungBadge from './FreimeldungBadge'
 import ContactAutocomplete from './ContactAutocomplete'
@@ -64,7 +64,8 @@ function buildActionsText(responsible, projectName, items) {
       const head = item.title || item.description || '–'
       const desc = item.title && item.description ? `\n  ${item.description}` : ''
       const punkt = item._punkt ? ` | ${item._punkt}` : ''
-      return `• ${head}${art ? ` [${art}]` : ''}${desc}\n  Protokoll: ${item._protocolNo || '–'}${punkt} | Frist: ${dl} | Status: ${STATUS[item.status] || item.status}`
+      const seit  = item._erstellt ? ` | erstellt ${new Date(item._erstellt + 'T12:00:00').toLocaleDateString('de-DE')}` : ''
+      return `• ${head}${art ? ` [${art}]` : ''}${desc}\n  Protokoll: ${item._protocolNo || '–'}${punkt}${seit} | Frist: ${dl} | Status: ${STATUS[item.status] || item.status}`
     }),
     '', brand.appShort,
   ]
@@ -458,6 +459,9 @@ export default function MassnahmenDashboard({ protocols, projects, projectId, pr
           // Woher die Massnahme stammt. In einer Liste ueber alle Projekte
           // steht sie sonst ohne jeden Zusammenhang da.
           _punkt:         punktLabel(item, protocol.agendaItems ?? [], 36),
+          // Seit wann es sie gibt. Bei uebernommenen ist das die Sitzung, in
+          // der sie entstanden ist, nicht die, in der sie gerade steht.
+          _erstellt:      massnahmeErstellt(item, protocols, protocol.date),
           _protocolDate:  protocol.date,
           _projectId:     protocol.projectId,
           _projectName:   protocol.projectName,
@@ -634,6 +638,11 @@ export default function MassnahmenDashboard({ protocols, projects, projectId, pr
           {item._punkt && (
             <span className="truncate block text-[10px] text-gray-400" title={item._punkt}>
               {item._punkt}
+            </span>
+          )}
+          {item._erstellt && (
+            <span className="truncate block text-[10px] text-gray-400" title="Maßnahme angelegt am">
+              erstellt {formatDate(item._erstellt)}
             </span>
           )}
         </td>

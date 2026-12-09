@@ -673,7 +673,49 @@ export const emptyActionItem = () => ({
   carriedFromId: null,
   completedAt: null,
   protocolItemId: null,   // links to an agendaItem.id when added from within a protocol point
+  // Seit wann es diese Maßnahme gibt. Wie beim Protokollpunkt das Datum der
+  // BESPRECHUNG, nicht der Zeitpunkt der Eingabe: Bei Vor- und Nachbereitung
+  // stünde sonst ein Datum da, an dem niemand darüber gesprochen hat. Beim
+  // Übernehmen in die Folgesitzung bleibt es stehen — die Frage lautet „seit
+  // wann steht das drin", nicht „wann wurde es zuletzt kopiert".
+  createdAt: new Date().toISOString(),
 })
+
+// ── Wann wurde eine Maßnahme angelegt? ──────────────────────────────────────
+//
+// `createdAt` gibt es erst seit Dezember 2026. Für alles, was vorher angelegt
+// wurde, wird das Datum hergeleitet: Über `carriedFromId` lässt sich die
+// Übernahmekette zurückverfolgen bis zu dem Protokoll, in dem die Maßnahme
+// zuerst stand. Dessen Besprechungsdatum ist die Antwort.
+//
+// Ohne diese Herleitung stünde bei jeder übernommenen Altmaßnahme das Datum
+// der aktuellen Sitzung — also gerade bei denen falsch, die am längsten
+// mitlaufen und bei denen die Frage am häufigsten aufkommt.
+const findeMassnahme = (protokolle, id) => {
+  for (const p of protokolle ?? []) {
+    const a = (p.actionItems ?? []).find(x => x.id === id)
+    if (a) return { action: a, protokoll: p }
+  }
+  return null
+}
+
+export const massnahmeErstellt = (action, protokolle = [], protokollDatum = null) => {
+  if (!action) return ''
+  if (action.createdAt) return String(action.createdAt).slice(0, 10)
+
+  let aktuell = action
+  let datum   = protokollDatum || ''
+  const gesehen = new Set([action.id])
+  while (aktuell?.carriedFromId && !gesehen.has(aktuell.carriedFromId)) {
+    gesehen.add(aktuell.carriedFromId)
+    const vorher = findeMassnahme(protokolle, aktuell.carriedFromId)
+    if (!vorher) break
+    if (vorher.action.createdAt) return String(vorher.action.createdAt).slice(0, 10)
+    if (vorher.protokoll.date) datum = vorher.protokoll.date
+    aktuell = vorher.action
+  }
+  return datum
+}
 
 // ── Zu welchem Protokollpunkt gehört eine Maßnahme? ─────────────────────────
 //

@@ -655,6 +655,8 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
         agendaItems={protocol.agendaItems ?? []}
         projectContacts={enrichedProjectContacts}
         protocolId={protocol.id}
+        protocolDate={protocol.date}
+        protocols={protocols ?? []}
         canManageRelease={canManageRelease}
         onOpenBimIssue={onOpenBimIssue}
       />
@@ -1083,6 +1085,8 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
             agendaItems={protocol.agendaItems ?? []}
             projectContacts={enrichedProjectContacts}
             protocolId={protocol.id}
+            protocolDate={protocol.date}
+            protocols={protocols ?? []}
             canManageRelease={canManageRelease}
             onOpenBimIssue={onOpenBimIssue}
           />

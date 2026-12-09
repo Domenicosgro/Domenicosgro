@@ -13,7 +13,7 @@
  *
  * Aufruf:  npm run pruefe:punktbezug
  */
-import { punktZuMassnahme, punktLabel } from '../src/utils.js'
+import { punktZuMassnahme, punktLabel, massnahmeErstellt } from '../src/utils.js'
 
 let fehler = 0
 const pruefe = (name, ok, extra = '') => {
@@ -95,6 +95,39 @@ console.log('\nBeschriftung')
          punktLabel(m, [{ id: 'p', no: '', topic: 'Dach' }]))
   pruefe('ohne Nummer und ohne Thema nichts',
          punktLabel(m, [{ id: 'p', no: '', topic: '' }]) === '')
+}
+
+// ── Seit wann gibt es die Maßnahme? ────────────────────────────────────────
+//
+// Das Feld createdAt gibt es erst seit Dezember 2026. Für alles, was vorher
+// angelegt wurde, wird das Datum über die Übernahmekette hergeleitet. Ohne
+// das stünde bei jeder übernommenen Altmaßnahme das Datum der aktuellen
+// Sitzung — also gerade bei denen falsch, die am längsten mitlaufen.
+console.log('\nErstellungsdatum')
+{
+  pruefe('eigenes Datum gewinnt',
+         massnahmeErstellt({ createdAt: '2026-12-02T12:00:00.000Z' }, [], '2026-12-09') === '2026-12-02')
+
+  const p1 = { id: 'pr1', date: '2026-11-25', actionItems: [{ id: 'a1' }] }
+  const p2 = { id: 'pr2', date: '2026-12-02', actionItems: [{ id: 'a2', carriedFromId: 'a1' }] }
+  const a3 = { id: 'a3', carriedFromId: 'a2' }
+
+  pruefe('übernommene Maßnahme zeigt die Sitzung, in der sie entstand',
+         massnahmeErstellt(a3, [p1, p2], '2026-12-09') === '2026-11-25',
+         massnahmeErstellt(a3, [p1, p2], '2026-12-09'))
+  pruefe('ein createdAt weiter hinten in der Kette gewinnt',
+         massnahmeErstellt(a3, [{ ...p1, actionItems: [{ id: 'a1', createdAt: '2026-11-20T12:00:00Z' }] }, p2],
+                           '2026-12-09') === '2026-11-20')
+  pruefe('ohne Kette das Datum dieses Protokolls',
+         massnahmeErstellt({ id: 'x' }, [], '2026-12-09') === '2026-12-09')
+  pruefe('abgerissene Kette endet beim letzten bekannten Datum',
+         massnahmeErstellt({ id: 'y', carriedFromId: 'weg' }, [p2], '2026-12-09') === '2026-12-09')
+  pruefe('ein Ring dreht sich nicht fest',
+         massnahmeErstellt({ id: 'r1', carriedFromId: 'r2' },
+                           [{ id: 'p', date: '2026-10-01',
+                              actionItems: [{ id: 'r2', carriedFromId: 'r1' }] }],
+                           '2026-12-09') === '2026-10-01')
+  pruefe('ohne Maßnahme nichts', massnahmeErstellt(null, [], '2026-12-09') === '')
 }
 
 console.log(fehler ? `\n${fehler} Fehler\n` : '\nAlles in Ordnung\n')

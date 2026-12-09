@@ -251,6 +251,11 @@ Das gilt auch dann noch, wenn die Maßnahme offen bleibt und in die nächste
 Sitzung übernommen wird: Der Bezug läuft mit. Eine Maßnahme, die Sie direkt
 in der Maßnahmenliste anlegen, gehört zu keinem Punkt; dort steht dann nichts.
 
+Daneben steht, **seit wann** es die Maßnahme gibt: „erstellt 25.11.2026".
+Gemeint ist das Datum der Besprechung, in der sie entstanden ist — auch wenn
+sie seitdem durch mehrere Sitzungen mitgelaufen ist. So sehen Sie auf einen
+Blick, was schon lange offen ist.
+
 ### Maßnahmen und Aufgaben anlegen, zuweisen, Frist setzen
 Unterhalb der Protokollpunkte gibt es eine Maßnahmenliste.
 

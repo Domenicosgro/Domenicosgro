@@ -254,7 +254,11 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
     massnahmenZuPunkt(allTasks, items.find(it => it.id === itemId), items)
 
   const addTask = (protocolItemId) => {
-    const newTask = { ...emptyActionItem(), protocolItemId, no: String(allTasks.length + 1) }
+    // Wie beim Punkt: das Datum der BESPRECHUNG, nicht der Eingabe.
+    const newTask = {
+      ...emptyActionItem(), protocolItemId, no: String(allTasks.length + 1),
+      ...(protocolDate ? { createdAt: `${protocolDate}T12:00:00.000Z` } : {}),
+    }
     onTasksChange([...allTasks, newTask])
   }
   const updateTask = (taskId, field, value) => {

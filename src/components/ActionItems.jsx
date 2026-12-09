@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Plus, Trash2, CheckSquare, EyeOff, Eye, Search, X,
          CheckCircle2, Circle, User, Calendar, Flag, Box, Video, ClipboardCheck } from 'lucide-react'
 import { emptyActionItem, ACTION_STATUSES, PRIORITIES, ACTION_ARTEN, artBadge, formatDate,
-         isMirrorAction, punktLabel } from '../utils'
+         isMirrorAction, punktLabel, massnahmeErstellt } from '../utils'
 import FreimeldungBadge from './FreimeldungBadge'
 import ContactAutocomplete from './ContactAutocomplete'
 
@@ -19,7 +19,9 @@ function highlight(text, query) {
   )
 }
 
-export default function ActionItems({ items, onChange, agendaItems = [], projectContacts = [], protocolId = null, canManageRelease = false, onOpenBimIssue }) {
+export default function ActionItems({ items, onChange, agendaItems = [], projectContacts = [],
+                                      protocolId = null, protocolDate = null, protocols = [],
+                                      canManageRelease = false, onOpenBimIssue = null }) {
   const [hideCompleted, setHideCompleted] = useState(false)
   const [search, setSearch] = useState('')
 
@@ -30,7 +32,11 @@ export default function ActionItems({ items, onChange, agendaItems = [], project
 
   const add = () => {
     const no = String(items.length + 1)
-    onChange([...items, { ...emptyActionItem(), no }])
+    onChange([...items, {
+      ...emptyActionItem(), no,
+      // Datum der Besprechung, nicht der Eingabe (siehe utils.emptyActionItem).
+      ...(protocolDate ? { createdAt: `${protocolDate}T12:00:00.000Z` } : {}),
+    }])
   }
 
   const update = (id, field, value) => {
@@ -127,7 +133,8 @@ export default function ActionItems({ items, onChange, agendaItems = [], project
             {done ? '✓' : '○'}
           </span>
           <div className="flex-1 min-w-0 space-y-0.5">
-            {(isBim || isReview || isCarried || item.protocolItemId || item.releaseRequest || item.releaseHistory?.length > 0) && (
+            {(isBim || isReview || isCarried || item.protocolItemId || item.createdAt
+              || item.releaseRequest || item.releaseHistory?.length > 0) && (
               <div className="flex flex-wrap gap-1 mb-0.5 items-center">
                 {isBim && (
                   <span className="flex items-center gap-1">
@@ -171,6 +178,16 @@ export default function ActionItems({ items, onChange, agendaItems = [], project
                   const bezug = punktLabel(item, agendaItems, 30)
                   return bezug
                     ? <span className="badge text-xs bg-gray-100 text-gray-600">{bezug}</span>
+                    : null
+                })()}
+                {(() => {
+                  // Seit wann die Massnahme dasteht. Bei uebernommenen ist das
+                  // die Sitzung, in der sie entstanden ist - nicht diese hier.
+                  const seit = massnahmeErstellt(item, protocols, protocolDate)
+                  return seit
+                    ? <span className="text-xs text-gray-400" title="Maßnahme angelegt am">
+                        erstellt {formatDate(seit)}
+                      </span>
                     : null
                 })()}
                 <FreimeldungBadge item={item} protocolId={protocolId} canManage={canManageRelease} />
