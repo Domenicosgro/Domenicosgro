@@ -1,5 +1,5 @@
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
-import { formatDate } from './utils'
+import { formatDate, punktLabel, massnahmenZuPunkt } from './utils'
 import { attachmentStore } from './attachmentStore'
 
 const STATUS_LABELS   = { offen: 'Offen', in_arbeit: 'In Arbeit', erledigt: 'Erledigt', verschoben: 'Verschoben' }
@@ -262,7 +262,9 @@ export async function buildProtocolPdf(protocol, protocolNo, logoDataUrl, client
         } catch {}
       }
 
-      const myTasks = actions.filter(t => t.protocolItemId === item.id)
+      // Ueber massnahmenZuPunkt, nicht ueber die rohe ID: Eine uebernommene
+      // Massnahme zeigt noch auf den Punkt der Vorsitzung.
+      const myTasks = massnahmenZuPunkt(actions, item, items)
       for (const task of myTasks) {
         const done = task.status === 'erledigt'
         drawParagraph(`${done ? '✓' : '○'} ${task.description || '–'}${task.responsible ? `  [${task.responsible}]` : ''}`, {
@@ -282,6 +284,9 @@ export async function buildProtocolPdf(protocol, protocolNo, logoDataUrl, client
       const head = `${n}.  ${a.description || '–'}${a.responsible ? `  [${a.responsible}]` : ''}`
       drawParagraph(head, { size: 9.5, font: fontReg, color: rgb(0, 0, 0), lineH: 13 })
       const meta = [
+        // Zuerst der Bezug: In der Massnahmenliste steht die Massnahme ohne
+        // ihren Zusammenhang da, und genau der wird beim Abarbeiten gebraucht.
+        punktLabel(a, items) || null,
         a.deadline ? `Frist: ${formatDate(a.deadline)}` : null,
         `Status: ${STATUS_LABELS[a.status] || a.status || '–'}`,
         a.priority ? `Priorität: ${PRIORITY_LABELS[a.priority] || a.priority}` : null,

@@ -248,7 +248,21 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
       a => a.status !== 'erledigt' && !a.bimIssueId && !a.planReviewId && !already.has(a.id)
     )
     if (toCarry.length === 0) return
-    const carried = toCarry.map(a => ({ ...a, id: uid(), carriedFromId: a.id, completedAt: null }))
+    // Der Punkt, in dem eine Massnahme entstanden ist, wird beim Uebernehmen
+    // kopiert und bekommt eine neue ID. Ohne Nachziehen zeigt protocolItemId
+    // danach auf einen Punkt, den es hier nicht gibt - der Bezug waere im
+    // Folgeprotokoll weg, und genau dort braucht man ihn: offene Massnahmen
+    // laufen von Sitzung zu Sitzung mit.
+    const punkteHier = protocol.agendaItems ?? []
+    const neuerPunkt = (alteId) => {
+      if (!alteId) return null
+      if (punkteHier.some(it => it.id === alteId)) return alteId
+      return punkteHier.find(it => it.carriedFromId === alteId)?.id ?? alteId
+    }
+    const carried = toCarry.map(a => ({
+      ...a, id: uid(), carriedFromId: a.id, completedAt: null,
+      protocolItemId: neuerPunkt(a.protocolItemId),
+    }))
     // actionCarriedFrom persistiert, dass für diesen Vorgänger bereits automatisch
     // übernommen wurde → gelöschte Maßnahmen tauchen beim Wieder-Öffnen nicht erneut auf.
     change({ actionItems: [...(protocol.actionItems ?? []), ...carried], actionCarriedFrom: predecessor.id })

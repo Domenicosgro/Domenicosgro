@@ -3,7 +3,7 @@ import {
   Document, Footer, ImageRun, Packer, PageBreak, PageNumber,
   Paragraph, Table, TableCell, TableRow, TextRun, VerticalAlign, WidthType,
 } from 'docx'
-import { buildProtocolNo, formatDate } from './utils'
+import { buildProtocolNo, formatDate, punktLabel, massnahmenZuPunkt } from './utils'
 import brand from './brand'
 
 // ── HTML helpers ──────────────────────────────────────────────────────────────
@@ -371,7 +371,7 @@ async function buildContent(protocol, protocolNo) {
       }
 
       // Per-item tasks
-      const myTasks = actions.filter(t => t.protocolItemId === item.id)
+      const myTasks = massnahmenZuPunkt(actions, item, items)
       for (const task of myTasks) {
         const taskDone = task.status === 'erledigt'
         out.push(para([
@@ -391,14 +391,16 @@ async function buildContent(protocol, protocolNo) {
     out.push(dataTable(
       [
         { text: '#',         width: 5  },
-        { text: 'Aufgabe',   width: 38 },
-        { text: 'Zuständig', width: 19 },
-        { text: 'Fällig',    width: 13 },
-        { text: 'Status',    width: 14 },
+        { text: 'Punkt',     width: 14 },
+        { text: 'Aufgabe',   width: 28 },
+        { text: 'Zuständig', width: 17 },
+        { text: 'Fällig',    width: 12 },
+        { text: 'Status',    width: 13 },
         { text: 'Priorität', width: 11 },
       ],
       actions.map((a, i) => [
         { text: String(i + 1) },
+        { text: punktLabel(a, items, 24) || '–' },
         a.description || '–',
         { text: a.responsible || '–' },
         { text: a.deadline ? formatDate(a.deadline) : '–' },

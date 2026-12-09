@@ -235,6 +235,22 @@ danach ganz normal bearbeiten, umsortieren und ergänzen.
 Die Mitschrift geht an die KI-Rechner im eigenen Büro, nicht an einen Dienst im
 Internet.
 
+### Woher eine Maßnahme kommt
+
+Jede Maßnahme, die Sie innerhalb eines Protokollpunktes anlegen, merkt sich
+diesen Punkt. Sie sehen das überall als kleine Angabe, zum Beispiel
+**Pkt. 4.2 – Sprinklerzentrale**:
+
+- in der Maßnahmenliste des Protokolls
+- in der Maßnahmen-Übersicht über alle Projekte, unter der Protokollnummer
+- im ausgedruckten Protokoll und im PDF, in der Zeile unter der Maßnahme
+- im Word-Export in einer eigenen Spalte
+- in der Aufgaben-E-Mail an den Zuständigen
+
+Das gilt auch dann noch, wenn die Maßnahme offen bleibt und in die nächste
+Sitzung übernommen wird: Der Bezug läuft mit. Eine Maßnahme, die Sie direkt
+in der Maßnahmenliste anlegen, gehört zu keinem Punkt; dort steht dann nichts.
+
 ### Maßnahmen und Aufgaben anlegen, zuweisen, Frist setzen
 Unterhalb der Protokollpunkte gibt es eine Maßnahmenliste.
 

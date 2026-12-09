@@ -3,7 +3,7 @@ import { ArrowLeft, AlertTriangle, CheckSquare, Square, Filter, X, Lock, BarChar
          Mail, Send, Loader, ChevronDown, ChevronRight, Check, Box, Eye, ClipboardCheck } from 'lucide-react'
 import { ACTION_STATUSES, PRIORITIES, ACTION_ARTEN, formatDate, buildProtocolNo, getChainNo,
          statusBadge, priorityBadge, artBadge, emptyActionItem,
-         supersededActionIds, isMirrorAction } from '../utils'
+         supersededActionIds, isMirrorAction, punktLabel } from '../utils'
 import brand from '../brand'
 import FreimeldungBadge from './FreimeldungBadge'
 import ContactAutocomplete from './ContactAutocomplete'
@@ -63,7 +63,8 @@ function buildActionsText(responsible, projectName, items) {
       const art  = artBadge(item.art)?.label
       const head = item.title || item.description || '–'
       const desc = item.title && item.description ? `\n  ${item.description}` : ''
-      return `• ${head}${art ? ` [${art}]` : ''}${desc}\n  Protokoll: ${item._protocolNo || '–'} | Frist: ${dl} | Status: ${STATUS[item.status] || item.status}`
+      const punkt = item._punkt ? ` | ${item._punkt}` : ''
+      return `• ${head}${art ? ` [${art}]` : ''}${desc}\n  Protokoll: ${item._protocolNo || '–'}${punkt} | Frist: ${dl} | Status: ${STATUS[item.status] || item.status}`
     }),
     '', brand.appShort,
   ]
@@ -454,6 +455,9 @@ export default function MassnahmenDashboard({ protocols, projects, projectId, pr
           ...item,
           _protocolId:    protocol.id,
           _protocolNo:    protocolNo,
+          // Woher die Massnahme stammt. In einer Liste ueber alle Projekte
+          // steht sie sonst ohne jeden Zusammenhang da.
+          _punkt:         punktLabel(item, protocol.agendaItems ?? [], 36),
           _protocolDate:  protocol.date,
           _projectId:     protocol.projectId,
           _projectName:   protocol.projectName,
@@ -627,6 +631,11 @@ export default function MassnahmenDashboard({ protocols, projects, projectId, pr
         )}
         <td className="px-4 py-2.5 text-xs text-gray-500 max-w-[150px]">
           <span className="truncate block" title={item._protocolNo}>{item._protocolNo}</span>
+          {item._punkt && (
+            <span className="truncate block text-[10px] text-gray-400" title={item._punkt}>
+              {item._punkt}
+            </span>
+          )}
         </td>
         <td className="px-3 py-2.5 text-center text-xs font-bold text-brand-700">{item.no}</td>
         <td className="px-4 py-2.5 max-w-xs">

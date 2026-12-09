@@ -675,6 +675,47 @@ export const emptyActionItem = () => ({
   protocolItemId: null,   // links to an agendaItem.id when added from within a protocol point
 })
 
+// ── Zu welchem Protokollpunkt gehört eine Maßnahme? ─────────────────────────
+//
+// Eine Maßnahme, die in einem Punkt entsteht, trägt dessen ID in
+// `protocolItemId`. Das reicht im Protokoll, in dem sie entstanden ist.
+//
+// **Wird sie in ein Folgeprotokoll übernommen, reicht es nicht mehr:** Der
+// Punkt wird beim Übernehmen kopiert und bekommt eine neue ID
+// (`carryProtocolItems`), die Maßnahme zeigt aber weiter auf die alte. Der
+// Bezug war damit im Folgeprotokoll verloren — und gerade dort braucht man
+// ihn, weil offene Maßnahmen von Sitzung zu Sitzung mitlaufen.
+//
+// Deshalb wird hier zweistufig gesucht: erst die ID selbst, dann der Punkt,
+// der von ihr abstammt (`carriedFromId`). Beim Übernehmen wird der Verweis
+// zusätzlich mitgezogen (`ProtocolEditor.handleActionCarryover`), sodass die
+// Kette über beliebig viele Sitzungen trägt; diese Suche fängt die Altdaten
+// ab, in denen das noch nicht geschehen ist.
+export const punktZuMassnahme = (action, agendaItems = []) => {
+  const id = action?.protocolItemId
+  if (!id) return null
+  return agendaItems.find(it => it.id === id)
+      ?? agendaItems.find(it => it.carriedFromId === id)
+      ?? null
+}
+
+/** Die Maßnahmen, die zu einem Punkt gehören – Übernahmen eingeschlossen. */
+export const massnahmenZuPunkt = (actions = [], punkt, agendaItems = []) =>
+  (actions ?? []).filter(a => punktZuMassnahme(a, agendaItems)?.id === punkt?.id)
+
+/** „Pkt. 4.2 – Sprinklerzentrale" oder '' — für Anzeige, Druck, PDF, Word. */
+export const punktLabel = (action, agendaItems = [], maxThema = 40) => {
+  const punkt = punktZuMassnahme(action, agendaItems)
+  if (!punkt) return ''
+  const nr    = String(punkt.no || '').trim()
+  const thema = String(punkt.topic || '').trim()
+  const kurz  = thema.length > maxThema ? thema.slice(0, maxThema - 1).trimEnd() + '…' : thema
+  // Ein Punkt ohne Nummer ist die Ausnahme (die Nummer wird beim Anlegen
+  // vorgeschlagen), aber „Pkt. – – Dach" liest sich wie ein Fehler.
+  if (!nr)   return kurz ? `Punkt „${kurz}“` : ''
+  return kurz ? `Pkt. ${nr} – ${kurz}` : `Pkt. ${nr}`
+}
+
 // BIM-Issues und Planprüfungen werden als Maßnahme ins Protokoll gespiegelt.
 // Ihr Status wird in der jeweiligen Datenquelle gepflegt, nicht am Spiegel –
 // der bleibt für immer auf "offen". Sie zählen deshalb nie als reguläre

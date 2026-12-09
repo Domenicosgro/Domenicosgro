@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { Plus, Trash2, CheckSquare, EyeOff, Eye, Search, X,
          CheckCircle2, Circle, User, Calendar, Flag, Box, Video, ClipboardCheck } from 'lucide-react'
 import { emptyActionItem, ACTION_STATUSES, PRIORITIES, ACTION_ARTEN, artBadge, formatDate,
-         isMirrorAction } from '../utils'
+         isMirrorAction, punktLabel } from '../utils'
 import FreimeldungBadge from './FreimeldungBadge'
 import ContactAutocomplete from './ContactAutocomplete'
 
@@ -164,10 +164,13 @@ export default function ActionItems({ items, onChange, agendaItems = [], project
                   </span>
                 )}
                 {isCarried && <span className="badge-blue text-xs">↩ Übernommen</span>}
-                {item.protocolItemId && (() => {
-                  const ref = agendaItems.find(it => it.id === item.protocolItemId)
-                  return ref
-                    ? <span className="badge text-xs bg-gray-100 text-gray-500">Pkt. {ref.no} – {ref.topic?.slice(0, 30)}</span>
+                {(() => {
+                  // Aufloesung in utils.punktLabel: findet den Punkt auch dann,
+                  // wenn die Massnahme uebernommen wurde und der Punkt im
+                  // Folgeprotokoll eine neue ID hat.
+                  const bezug = punktLabel(item, agendaItems, 30)
+                  return bezug
+                    ? <span className="badge text-xs bg-gray-100 text-gray-600">{bezug}</span>
                     : null
                 })()}
                 <FreimeldungBadge item={item} protocolId={protocolId} canManage={canManageRelease} />

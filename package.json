@@ -16,7 +16,8 @@
     "pruefe:baustelle": "node scripts/pruefe-baustelle.js",
     "pruefe:maengel": "node scripts/pruefe-maengel.js",
     "pruefe:termine": "node scripts/pruefe-termine.js",
-    "pruefe:notizpdf": "node scripts/pruefe-notizpdf.mjs"
+    "pruefe:notizpdf": "node scripts/pruefe-notizpdf.mjs",
+    "pruefe:punktbezug": "node scripts/pruefe-punktbezug.mjs"
   },
   "dependencies": {
     "@azure/msal-node": "^5.2.2",

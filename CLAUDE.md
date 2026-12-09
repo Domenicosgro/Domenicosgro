@@ -1265,6 +1265,38 @@ Print/PDF (`window.print()`, `@page A4`).
 
 ---
 
+### Jede Maßnahme zeigt ihren Protokollpunkt
+`punktZuMassnahme`, `punktLabel`, `massnahmenZuPunkt` in `src/utils.js`.
+Prüfung: `npm run pruefe:punktbezug`.
+
+Eine Maßnahme, die in einem Punkt entsteht, trägt dessen ID in
+`protocolItemId`. Das reicht im Protokoll, in dem sie entstanden ist.
+
+**Im Folgeprotokoll reichte es nicht.** Der Punkt wird beim Übernehmen
+kopiert und bekommt eine neue ID (`carryProtocolItems`), die Maßnahme zeigte
+aber weiter auf die alte. Der Bezug war damit genau dort verloren, wo man ihn
+braucht: Offene Maßnahmen laufen von Sitzung zu Sitzung mit, der Fall ist der
+Normalfall. Sichtbare Folgen: kein „Pkt. …"-Hinweis mehr, und die Maßnahme
+stand im Ausdruck nicht mehr unter ihrem Punkt.
+
+Zwei Vorkehrungen:
+1. `handleActionCarryover` zieht den Verweis beim Übernehmen mit. Damit trägt
+   die Kette über beliebig viele Sitzungen.
+2. `punktZuMassnahme` sucht zweistufig: erst die ID selbst, dann der Punkt,
+   der von ihr abstammt (`carriedFromId`). Das fängt die Altdaten ab, in denen
+   Punkt 1 noch nicht gegriffen hat.
+
+**Nie die rohe ID vergleichen.** Wer `t.protocolItemId === item.id` schreibt,
+verliert die Übernahmen wieder. Dafür gibt es `massnahmenZuPunkt`; benutzt in
+`ProtocolItems.jsx`, `protocolPdf.js` und `exportDocx.js`. Beim Löschen eines
+Punktes zählen auch dessen `carriedFromId`, sonst bleiben die Aufgaben einer
+übernommenen Gruppe als Waisen stehen.
+
+Gezeigt wird der Bezug in: Maßnahmenliste im Editor (Badge), Maßnahmen-
+Übersicht über alle Projekte (unter der Protokollnummer), Protokoll-PDF
+(erste Angabe der Metazeile), Word-Export (eigene Spalte „Punkt") und in der
+Aufgaben-E-Mail an den Zuständigen.
+
 ## 11. Bekannte Fallstricke
 
 ### Im PDF fällt kein Text ab (gefunden 07.12.2026)

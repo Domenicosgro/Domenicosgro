@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { Plus, Trash2, FileText, IndentIncrease, IndentDecrease, Search, X,
          CheckCircle2, Circle, User, Calendar, Paperclip, ExternalLink, GripVertical,
          ChevronRight, ChevronDown, CalendarClock, Info } from 'lucide-react'
-import { emptyAgendaItem, emptyActionItem, uid, formatDate } from '../utils'
+import { emptyAgendaItem, emptyActionItem, uid, formatDate, massnahmenZuPunkt } from '../utils'
 import RichTextEditor, { stripHtml } from './RichTextEditor'
 import ContactAutocomplete from './ContactAutocomplete'
 import { attachmentStore } from '../attachmentStore'
@@ -248,7 +248,10 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
   }
 
   // ── Per-item inline tasks ──────────────────────────────────────────────────
-  const itemTasks  = (itemId) => allTasks.filter(t => t.protocolItemId === itemId)
+  // Nicht ueber die rohe ID vergleichen: Eine uebernommene Massnahme zeigt
+  // noch auf den Punkt der Vorsitzung, der hier eine neue ID hat.
+  const itemTasks  = (itemId) =>
+    massnahmenZuPunkt(allTasks, items.find(it => it.id === itemId), items)
 
   const addTask = (protocolItemId) => {
     const newTask = { ...emptyActionItem(), protocolItemId, no: String(allTasks.length + 1) }
@@ -298,7 +301,12 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
     if (idx < 0) return
     // Den kompletten Teilbaum löschen (Punkt + alle Unterpunkte)
     const end        = subtreeEnd(items, idx)
-    const removedIds = new Set(items.slice(idx, end).map(it => it.id))
+    // Auch die Herkunfts-IDs mitnehmen, sonst bleiben die Aufgaben einer
+    // uebernommenen Gruppe als Waisen stehen: Sie zeigen auf den Punkt der
+    // Vorsitzung, nicht auf den hier geloeschten.
+    const geloescht  = items.slice(idx, end)
+    const removedIds = new Set(
+      geloescht.flatMap(it => [it.id, it.carriedFromId]).filter(Boolean))
     const next       = [...items.slice(0, idx), ...items.slice(end)]
     // Neu durchnummerieren, damit keine Lücke entsteht (1, 2, 4 → 1, 2, 3)
     onChange(renumberItems(next))

@@ -1002,7 +1002,8 @@ app.post('/api/actions/send-email', requireAuth, async (req, res) => {
       const sub     = item.title && item.description ? `<br><span style="font-weight:normal;font-size:12px;color:#4B5563;">${esc(item.description)}</span>` : ''
       const artTag  = ART_LABELS[item.art] ? `<br><span style="display:inline-block;margin-top:3px;font-size:10px;color:#4B5563;border:1px solid #D1D5DB;padding:1px 6px;">${ART_LABELS[item.art]}</span>` : ''
       return `<tr style="background:${rowBg};border-bottom:1px solid #E5E7EB;">
-        <td style="padding:9px 12px;font-size:12px;color:#6B7280;white-space:nowrap;">${esc(item._protocolNo || '–')}</td>
+        <td style="padding:9px 12px;font-size:12px;color:#6B7280;white-space:nowrap;">${esc(item._protocolNo || '–')}${
+          item._punkt ? `<br><span style="font-size:10px;color:#9CA3AF;">${esc(item._punkt)}</span>` : ''}</td>
         <td style="padding:9px 12px;font-weight:bold;color:${descColor};">${head}${sub}${item.remarks ? `<br><span style="font-weight:normal;font-size:11px;color:#9CA3AF;">${esc(item.remarks)}</span>` : ''}${artTag}</td>
         <td style="padding:9px 12px;font-size:12px;color:${overdue ? '#DC2626' : '#374151'};white-space:nowrap;">${deadlineFmt}${overdue ? ' ⚠' : ''}</td>
         <td style="padding:9px 12px;font-size:12px;color:#374151;white-space:nowrap;">${PRIORITY_LABELS[item.priority] || '–'}</td>
