@@ -247,6 +247,67 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
     onChange(renumberItems(next))
   }
 
+  // ── Einen fremden Punkt uebernehmen ───────────────────────────────────────
+  //
+  // Von einem fremden Protokoll sind meistens zwei oder drei Punkte fuer uns
+  // relevant, nicht alle vierzig. Der Fremdabschnitt ist die Arbeitsgrundlage,
+  // das hier macht daraus etwas Eigenes:
+  //
+  //   als eigenen Punkt  -> neuer Hauptpunkt am Ende, mit Quellenangabe
+  //   als Massnahme      -> neue Massnahme, ebenfalls mit Quellenangabe
+  //
+  // **Die Quelle steht im Text, nicht nur in einer Verknuepfung.** Wer den
+  // Fremdabschnitt spaeter loescht, soll an der uebernommenen Stelle immer
+  // noch lesen koennen, woher sie stammt. Deshalb bekommt die Massnahme auch
+  // keine protocolItemId auf den fremden Punkt: Sie wuerde mit ihm
+  // verschwinden.
+  const fremdBehaelter = (idx) => {
+    for (let i = idx; i >= 0; i--) {
+      if (items[i]?.fremd) return items[i]
+    }
+    return null
+  }
+
+  const quelleText = (item, idx) => {
+    const b = fremdBehaelter(idx)
+    // Der Titel des Behaelters ist die Herkunft: Er ist beim Einhaengen
+    // zusammengesetzt worden (Bezeichnung, Nummer, Datum) und seitdem
+    // womoeglich von Hand korrigiert. Ihn noch einmal aus den Einzelteilen
+    // zu bauen hiesse, eine zweite Wahrheit zu fuehren - und sie stand beim
+    // ersten Versuch prompt als "Nr. 12 Nr. 12" da.
+    const herkunft = (b?.topic || '').trim() || 'fremdes Protokoll'
+    return `Quelle: ${herkunft}${item.fremdNr ? `, Pkt. ${item.fremdNr}` : ''}`
+  }
+
+  const fremdUebernehmen = (item, idx, art) => {
+    if (readOnly) return
+    const quelle = quelleText(item, idx)
+
+    if (art === 'massnahme') {
+      const nr = String(allTasks.length + 1)
+      onTasksChange([...allTasks, {
+        ...emptyActionItem(),
+        no: nr,
+        title:       item.topic || '',
+        description: [stripHtml(item.discussion || '').trim(), quelle].filter(Boolean).join('\n'),
+        ...(protocolDate ? { createdAt: `${protocolDate}T12:00:00.000Z` } : {}),
+      }])
+    } else {
+      const neuerPunkt = {
+        ...newItem(1),
+        no:    suggestTopNo(items),
+        topic: item.topic || '',
+        discussion: `${item.discussion || ''}<p><em>${quelle}</em></p>`,
+      }
+      onChange([...items.map(it => it.id === item.id ? { ...it, uebernommen: true } : it), neuerPunkt])
+      setFocusId(neuerPunkt.id)
+      return
+    }
+    // Bei der Massnahme den fremden Punkt getrennt markieren (onChange und
+    // onTasksChange sind zwei verschiedene Wege ins Protokoll).
+    onChange(items.map(it => it.id === item.id ? { ...it, uebernommen: true } : it))
+  }
+
   // ── Per-item inline tasks ──────────────────────────────────────────────────
   // Nicht ueber die rohe ID vergleichen: Eine uebernommene Massnahme zeigt
   // noch auf den Punkt der Vorsitzung, der hier eine neue ID hat.
@@ -299,6 +360,57 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
     ))
   }
 
+  // ── Wie alt ist dieser Punkt, und was haengt an ihm? ──────────────────────
+  //
+  // Ein Punkt, der aus einer frueheren Besprechung mitlaeuft, ist etwas
+  // anderes als einer, den man gerade eben angelegt hat: An ihm haengt
+  // Geschichte. Einmal geloescht, ist nicht mehr nachvollziehbar, dass es ihn
+  // gab - in der Kette klafft eine Luecke, und die faellt erst auf, wenn
+  // jemand danach fragt.
+  //
+  // Deshalb wird vor dem Loeschen gefragt, und zwar mit Inhalt: seit wann der
+  // Punkt mitlaeuft, wie viele Unterpunkte und Aufgaben mitgehen. Und mit dem
+  // Hinweis auf den Weg, der fast immer der richtige ist: **freimelden statt
+  // loeschen.** Dann bleibt der Punkt grau in der Kette stehen.
+  const loeschFolgen = (id) => {
+    const idx = items.findIndex(it => it.id === id)
+    if (idx < 0) return null
+    const end       = subtreeEnd(items, idx)
+    const betroffen = items.slice(idx, end)
+    const ids       = new Set(betroffen.flatMap(it => [it.id, it.carriedFromId]).filter(Boolean))
+    const item      = items[idx]
+    // „Aelter" heisst: Der Punkt stand schon in einer frueheren Besprechung -
+    // entweder uebernommen, oder sein Datum liegt vor diesem Protokoll.
+    const datum     = String(item.createdAt || '').slice(0, 10)
+    const aelter    = !!item.carriedFromId
+                      || (!!datum && !!protocolDate && datum < protocolDate)
+    return {
+      item, idx, aelter, datum,
+      unterpunkte: betroffen.length - 1,
+      aufgaben:    allTasks.filter(a => ids.has(a.protocolItemId)).length,
+    }
+  }
+
+  // Der Punkt, dessen Loeschung gerade nachgefragt wird.
+  const [loeschFrage, setLoeschFrage] = useState(null)
+
+  const removeFragen = (id) => {
+    if (readOnly) return
+    const folgen = loeschFolgen(id)
+    if (!folgen) return
+    // Ohne Geschichte und ohne Anhang: direkt weg. Eine Rueckfrage bei jedem
+    // frisch angelegten, leeren Punkt waere nur im Weg.
+    if (!folgen.aelter && !folgen.unterpunkte && !folgen.aufgaben) { remove(id); return }
+    setLoeschFrage(folgen)
+  }
+
+  const freimeldenStattLoeschen = (id) => {
+    onChange(items.map(it => it.id === id
+      ? { ...it, status: 'erledigt', carriedGray: true }
+      : it))
+    setLoeschFrage(null)
+  }
+
   const remove = (id) => {
     if (readOnly) return
     const idx = items.findIndex(it => it.id === id)
@@ -317,6 +429,7 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
     // Verwaiste Aufgaben der gelöschten Punkte mitlöschen
     const remaining = allTasks.filter(t => !removedIds.has(t.protocolItemId))
     if (remaining.length !== allTasks.length) onTasksChange(remaining)
+    setLoeschFrage(null)
   }
 
   const reactivate = (id) => {
@@ -606,6 +719,28 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
                     </button>
                   )}
 
+                  {/* Fremder Punkt: in das eigene Protokoll uebernehmen. Nur am
+                      Bildschirm - im Ausdruck waere es ein Knopf ins Leere. */}
+                  {!readOnly && !gray && item.fremdNr !== undefined && (item.fremdNr || fremdBehaelter(realIdx)) && (
+                    item.uebernommen
+                      ? <span className="badge text-xs flex-shrink-0 bg-green-100 text-green-700 no-print"
+                              title="Dieser Punkt wurde in das eigene Protokoll übernommen">
+                          ✓ übernommen
+                        </span>
+                      : <div className="flex items-center gap-1 no-print flex-shrink-0">
+                          <button className="text-[11px] px-1.5 py-0.5 border border-slate-300 text-slate-600 hover:bg-slate-200"
+                            onClick={() => fremdUebernehmen(item, realIdx, 'punkt')}
+                            title="Als eigenen Protokollpunkt übernehmen (mit Quellenangabe)">
+                            als Punkt
+                          </button>
+                          <button className="text-[11px] px-1.5 py-0.5 border border-slate-300 text-slate-600 hover:bg-slate-200"
+                            onClick={() => fremdUebernehmen(item, realIdx, 'massnahme')}
+                            title="Als eigene Maßnahme übernehmen (mit Quellenangabe)">
+                            als Maßnahme
+                          </button>
+                        </div>
+                  )}
+
                   {!readOnly && !gray && (
                     <div className="flex items-center gap-1 no-print flex-shrink-0">
                       <button className="btn-ghost p-1 text-gray-400 hover:text-brand-600 disabled:opacity-30"
@@ -617,7 +752,7 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
                         <IndentDecrease size={13} />
                       </button>
                       <button className="btn-ghost p-1 text-red-400 hover:text-red-600 hover:bg-red-50"
-                        onClick={() => remove(item.id)} title="Entfernen">
+                        onClick={() => removeFragen(item.id)} title="Entfernen">
                         <Trash2 size={13} />
                       </button>
                     </div>
@@ -818,6 +953,69 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
           )
         })}
       </div>
+
+      {/* ── Nachfrage vor dem Löschen ─────────────────────────────────────
+          Nicht einfach „wirklich löschen?". Die Frage sagt, was verloren
+          geht, und nennt den Weg, der fast immer der richtige ist. */}
+      {loeschFrage && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 no-print">
+          <div className="bg-white w-full max-w-md border border-gray-200">
+            <div className="px-5 py-4 border-b border-gray-200">
+              <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+                <Trash2 size={16} className="text-red-500" />
+                {loeschFrage.aelter ? 'Älteren Punkt löschen?' : 'Punkt löschen?'}
+              </h3>
+            </div>
+
+            <div className="px-5 py-4 space-y-3 text-sm text-gray-700">
+              <p className="font-medium text-gray-900">
+                {loeschFrage.item.no ? `${loeschFrage.item.no} – ` : ''}
+                {loeschFrage.item.topic || 'Ohne Thema'}
+              </p>
+
+              {loeschFrage.aelter && (
+                <p className="text-amber-800 bg-amber-50 border border-amber-200 px-3 py-2">
+                  Dieser Punkt läuft seit einer früheren Besprechung mit
+                  {loeschFrage.datum ? ` (seit ${formatDate(loeschFrage.datum)})` : ''}.
+                  Wird er gelöscht, ist in der Protokollkette nicht mehr zu sehen, dass es ihn gab.
+                </p>
+              )}
+
+              {(loeschFrage.unterpunkte > 0 || loeschFrage.aufgaben > 0) && (
+                <p>
+                  Mitgelöscht werden:{' '}
+                  {[loeschFrage.unterpunkte > 0
+                      ? `${loeschFrage.unterpunkte} Unterpunkt${loeschFrage.unterpunkte === 1 ? '' : 'e'}`
+                      : null,
+                    loeschFrage.aufgaben > 0
+                      ? `${loeschFrage.aufgaben} Aufgabe${loeschFrage.aufgaben === 1 ? '' : 'n'}`
+                      : null].filter(Boolean).join(' und ')}.
+                </p>
+              )}
+
+              {loeschFrage.aelter && (
+                <p className="text-gray-600">
+                  Ist der Punkt erledigt, melden Sie ihn besser frei: Er bleibt dann grau im
+                  Protokoll stehen und ist weiter nachvollziehbar.
+                </p>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-2 justify-end px-5 py-4 border-t border-gray-200">
+              <button className="btn-secondary" onClick={() => setLoeschFrage(null)}>Abbrechen</button>
+              {loeschFrage.aelter && (
+                <button className="btn-secondary"
+                        onClick={() => freimeldenStattLoeschen(loeschFrage.item.id)}>
+                  Freimelden statt löschen
+                </button>
+              )}
+              <button className="btn-danger" onClick={() => remove(loeschFrage.item.id)}>
+                {loeschFrage.aelter ? 'Trotzdem löschen' : 'Löschen'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

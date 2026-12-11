@@ -268,6 +268,31 @@ Zwei Dinge, die nicht gehen:
 Die Punktnummern und Termine stammen aus dem Dokument, nicht aus der
 KI-Auswertung. Lesen Sie sie trotzdem gegen, bevor Sie übernehmen.
 
+**Einzelne Punkte zu Ihren machen.** An jedem fremden Punkt stehen zwei kleine
+Knöpfe: **als Punkt** und **als Maßnahme**. Meistens sind von einem fremden
+Protokoll nur zwei oder drei Punkte für Sie wichtig; der Rest bleibt im
+zugeklappten Abschnitt stehen.
+
+Was Sie übernehmen, wird ein ganz normaler eigener Punkt beziehungsweise eine
+eigene Maßnahme, mit einer Zeile dazu, woher es stammt: „Quelle: Protokoll der
+TGA-Besprechung Nr. 12 vom 02.12.2026, Pkt. 4.2". Der fremde Punkt bekommt ein
+grünes **✓ übernommen**, damit Sie ihn nicht zweimal holen.
+
+### Einen Protokollpunkt löschen
+
+Ein Punkt, der aus einer früheren Besprechung mitläuft, lässt sich nicht mehr
+mit einem Klick löschen. Es kommt eine Rückfrage, und sie sagt Ihnen:
+
+- **seit wann** der Punkt mitläuft
+- **wie viele Unterpunkte und Aufgaben** mitgelöscht würden
+
+Dazu bekommen Sie den Knopf **„Freimelden statt löschen"**. Das ist fast immer
+der richtige Weg: Der Punkt bleibt dann grau im Protokoll stehen und ist in
+der Kette weiter nachvollziehbar, statt spurlos zu verschwinden.
+
+Ein Punkt, den Sie gerade erst angelegt haben und an dem nichts hängt, wird
+weiterhin sofort gelöscht. Sonst wäre die Rückfrage nur im Weg.
+
 ### Woher eine Maßnahme kommt
 
 Jede Maßnahme, die Sie innerhalb eines Protokollpunktes anlegen, merkt sich

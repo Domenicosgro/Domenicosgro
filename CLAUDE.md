@@ -1367,6 +1367,45 @@ Nummer weg, die man im Gespräch mit dem anderen Büro braucht.
 Word-Dateien kann das Tool nicht lesen (an Bord ist nur ein Word-Schreiber);
 das Fenster sagt es und bietet das Einfügen an.
 
+**Einzelne Punkte übernehmen.** An jedem fremden Punkt stehen „als Punkt" und
+„als Maßnahme" (`fremdUebernehmen` in `ProtocolItems.jsx`). Von einem fremden
+Protokoll sind meistens zwei oder drei Punkte relevant, nicht alle vierzig;
+der Fremdabschnitt ist die Arbeitsgrundlage, das Übernommene ist das Eigene.
+
+Die **Quelle steht im Text**, nicht nur in einer Verknüpfung: „Quelle:
+Protokoll der TGA-Besprechung Nr. 12 vom 02.12.2026, Pkt. 4.2". Wer den
+Fremdabschnitt später löscht, soll an der übernommenen Stelle immer noch
+lesen können, woher sie stammt. Aus demselben Grund bekommt die übernommene
+Maßnahme **keine** `protocolItemId` auf den fremden Punkt: Sie würde beim
+Löschen des Abschnitts mitverschwinden.
+
+Die Herkunft kommt aus dem **Titel des Behälters**, nicht aus seinen
+Einzelteilen. Der Titel wurde beim Einhängen zusammengesetzt und ist seitdem
+womöglich korrigiert worden; ihn neu zu bauen hieße, eine zweite Wahrheit zu
+führen, und stand beim ersten Versuch prompt als „Nr. 12 Nr. 12" da.
+
+### Einen älteren Protokollpunkt löscht man nicht mit einem Klick
+`loeschFolgen`, `removeFragen` in `ProtocolItems.jsx`.
+
+Der Löschknopf hat vorher **ohne jede Rückfrage** gelöscht, und zwar den
+ganzen Teilbaum samt der Aufgaben, die an den Punkten hingen. Bei einem Punkt,
+der seit Wochen mitläuft, ist das ein stiller Verlust: In der Protokollkette
+klafft danach eine Lücke, und sie fällt erst auf, wenn jemand nachfragt.
+
+Gefragt wird jetzt **abgestuft**, damit die Rückfrage nicht zur Gewohnheit
+wird, die man wegklickt:
+
+| Punkt | Verhalten |
+|---|---|
+| frisch angelegt, ohne Unterpunkte und Aufgaben | wird sofort gelöscht |
+| mit Unterpunkten oder Aufgaben | Rückfrage, die beides **zählt** |
+| **älter** (`carriedFromId`, oder `createdAt` vor dem Protokolldatum) | Rückfrage mit dem Datum, seit dem er mitläuft, **und** dem Angebot „Freimelden statt löschen" |
+
+„Freimelden statt löschen" setzt `status: 'erledigt'` und `carriedGray: true`:
+Der Punkt bleibt grau stehen und ist weiter nachvollziehbar. Das ist in fast
+allen Fällen der richtige Weg, deshalb steht er als eigener Knopf da und nicht
+nur als Hinweis.
+
 ## 11. Bekannte Fallstricke
 
 ### Im PDF fällt kein Text ab (gefunden 07.12.2026)
