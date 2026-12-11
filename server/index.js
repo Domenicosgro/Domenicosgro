@@ -4233,6 +4233,15 @@ require('./termine').registerTermine(app, {
   db, requireAuth, writeLimiter, canAccessProject, logEvent,
 })
 
+// ── Fremdprotokoll einlesen ──────────────────────────────────────────────────
+// Das Protokoll eines anderen Bueros wird im Browser gelesen (pdfjs), hier zu
+// Punkten geordnet und als Fremdabschnitt ins laufende Protokoll gehaengt.
+// Die eine Regel: Nummern und Fristen kommen aus dem Dokument, nicht aus dem
+// Modell. Begruendung in server/fremdprotokoll.js.
+require('./fremdprotokoll').registerFremdprotokoll(app, {
+  db, requireAuth, writeLimiter, canAccessProject, logEvent,
+})
+
 // ── Spiegel: vollstaendige Projektdokumente ──────────────────────────────────
 // Fuer den Umzug der Projektdatenbank ins Dashboard. Getrennt von den
 // Stammdaten, weil es hier um das VOLLSTAENDIGE Dokument geht (inkl.

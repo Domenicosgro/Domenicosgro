@@ -494,7 +494,10 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
             <div key={item.id} data-item-id={item.id} className={`protocol-item ${isDragging ? 'opacity-40' : ''} ${hiddenByCollapse ? 'hidden print:block' : ''}`}>
               <div
                 className={`${s.indent} print-level-${lvl} rounded-lg ${s.borderL} pl-2 pr-3 py-3 space-y-2
-                  ${gray ? 'bg-gray-50 opacity-60' : done ? 'bg-green-50' : isNew ? 'bg-amber-50 protocol-item-new' : 'bg-white'}`}
+                  ${gray ? 'bg-gray-50 opacity-60'
+                    : item.fremd ? 'bg-slate-100 border-l-slate-400'
+                    : item.fremdNr ? 'bg-slate-50'
+                    : done ? 'bg-green-50' : isNew ? 'bg-amber-50 protocol-item-new' : 'bg-white'}`}
               >
                 {/* Row 1: collapse + drag handle + number + topic + controls */}
                 <div className="flex items-start gap-2">
@@ -561,6 +564,22 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
                         </button>
                       )}
                     </div>
+                  )}
+                  {/* Fremdprotokoll: Der Behälter traegt die Herkunft, die Punkte
+                      darunter ihre fremde Nummer. Beides wird MITGEDRUCKT -
+                      ein fremdes Protokoll darf nicht aussehen wie eine eigene
+                      Feststellung. */}
+                  {item.fremd && (
+                    <span className="badge text-xs flex-shrink-0 bg-slate-600 text-white"
+                          title="Wiedergabe eines fremden Protokolls">
+                      Fremdprotokoll
+                    </span>
+                  )}
+                  {item.fremdNr && (
+                    <span className="badge text-xs flex-shrink-0 bg-slate-200 text-slate-700 font-mono"
+                          title="Nummer im fremden Protokoll">
+                      {item.fremdNr}
+                    </span>
                   )}
                   {!gray && item.carriedFromId && <span className="badge-blue text-xs flex-shrink-0 no-print">↩ Übernommen</span>}
                   {isNew && !gray && <span className="badge text-xs flex-shrink-0 bg-amber-100 text-amber-800 border border-amber-300">Neu</span>}

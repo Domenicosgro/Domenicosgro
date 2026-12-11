@@ -176,6 +176,8 @@ Domenicosgro/
 │   ├── maengelliste.js            # Mängelliste als Dokument (Anlage zur Abnahme)
 │   ├── druckSeiten.js             # Seitenumbruch von Hand: Fußzeile mit Logos und „Seite x von y“
 │   ├── pdfText.js                 # Zeilenumbruch fürs PDF – ohne ihn malt Text über den Nachbarn
+│   ├── fremdProtokollText.js      # aus Koordinaten wieder Zeilen und Spalten (ohne Importe, prüfbar)
+│   ├── fremdLesen.js              # fremdes Protokoll aus PDF/Text lesen (pdfjs, nachgeladen)
 │   ├── contactUsage.jsx           # wie oft ein Kontakt genutzt wird → Reihenfolge der Vorschläge
 │   │
 │   ├── components/
@@ -1318,6 +1320,52 @@ endet beim letzten bekannten Datum.
 Gezeigt in der Maßnahmenliste (Editor und seitliches Panel) und in der
 Maßnahmen-Übersicht, jeweils als „erstellt TT.MM.JJJJ", sowie in der
 Aufgaben-E-Mail.
+
+### Fremdes Protokoll einlesen
+`src/fremdProtokollText.js`, `src/fremdLesen.js`, `server/fremdprotokoll.js`,
+`FremdprotokollModal.jsx`. Prüfung: `npm run pruefe:fremdprotokoll`.
+
+Das Protokoll eines anderen Büros wird als **Fremdabschnitt** ins laufende
+Protokoll gehängt: ein Hauptpunkt als Behälter, die fremden Punkte als
+Unterpunkte darunter. Damit greift alles Vorhandene: ein- und ausklappen,
+verschieben, den ganzen Abschnitt in einem Zug löschen.
+
+**Die Regel, die alles andere bestimmt: Nummern und Fristen kommen aus dem
+Dokument, nicht aus dem Modell.** Ein fremdes Protokoll ist die Aussage eines
+Dritten; steht darin „Pkt. 4.2, Frist 15.01.", muss genau das herauskommen.
+Deshalb:
+
+1. **Der Browser liest zuerst**, mit `pdfjs` (liegt wegen der Planvorschauen
+   ohnehin im Projekt, wird nachgeladen). Entscheidend sind die
+   **Koordinaten**: Gleiche Höhe ist eine Zeile, ein Abstand über 11 Punkt ist
+   ein Spaltensprung. Ohne das ergibt ein Protokoll in Tabellenform
+   Buchstabensalat über die Spalten hinweg.
+2. `punkteAusZeilen` liest die Nummern aus der ersten Spalte. Ein Datum dort
+   ist ein Termin, kein Punkt (sonst entsteht an jeder Terminzeile ein
+   Phantompunkt).
+3. **Erst dann die KI**, und sie bekommt die gefundenen Nummern vorgegeben.
+   `punkteAus` auf dem Server verwirft jede Nummer, die nicht im Dokument
+   stand, und übernimmt den Punkt lieber ohne Nummer.
+4. Fristen laufen durch `fristAus` (gemeinsam mit der Mitschrift in
+   `server/kiText.js`): nur ein echtes ISO-Datum in sinnvoller Nähe.
+
+**Ein Scan hat keine Textebene.** `istScan` schlägt unter 80 Zeichen je Seite
+an; das Fenster sagt das dann sofort, statt eine leere oder erfundene Liste zu
+liefern. Texterkennung gibt es nicht.
+
+**Kennzeichnung, und zwar bis in den Ausdruck.** Der Behälter trägt
+`fremd: { bezeichnung, nummer, datum, verfasser, eingebundenAm }` und im Text
+den Satz „Wiedergabe des Protokolls eines Dritten, keine Übernahme in die
+eigene Verantwortung". Die Punkte tragen `fremdNr`, ihre Nummer im fremden
+Protokoll. Beides ist grau hinterlegt und wird **mitgedruckt**: Ein fremdes
+Protokoll darf nicht aussehen wie eine eigene Feststellung.
+
+`fremdNr` steht bewusst **nicht** in `no`: `renumberItems` schreibt alle
+Nummern neu, sobald irgendwo ein Punkt gelöscht wird, und dann wäre gerade die
+Nummer weg, die man im Gespräch mit dem anderen Büro braucht.
+
+Word-Dateien kann das Tool nicht lesen (an Bord ist nur ein Word-Schreiber);
+das Fenster sagt es und bietet das Einfügen an.
 
 ## 11. Bekannte Fallstricke
 

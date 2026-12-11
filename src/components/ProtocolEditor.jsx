@@ -1,6 +1,6 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react'
 import { flushSync } from 'react-dom'
-import { ArrowLeft, Printer, Download, Send, RefreshCw, AlertCircle, Lock, Unlock, FileText, RotateCcw, Layers, Loader, Eye, EyeOff, Users, Box, ClipboardCheck, Paperclip, Trash2, Plus, Upload, ListChecks } from 'lucide-react'
+import { ArrowLeft, Printer, Download, Send, RefreshCw, AlertCircle, Lock, Unlock, FileText, RotateCcw, Layers, Loader, Eye, EyeOff, Users, Box, ClipboardCheck, Paperclip, Trash2, Plus, Upload, ListChecks, FileInput } from 'lucide-react'
 import MeetingHeader    from './MeetingHeader'
 import ParticipantsList from './ParticipantsList'
 import AgendaDraft      from './AgendaDraft'
@@ -21,6 +21,7 @@ import PrintSheet from './PrintSheet'
 import { collectPrintHtml } from '../printHtml'
 import InfoItemsList from './InfoItemsList'
 import MitschriftModal from './MitschriftModal'
+import FremdprotokollModal from './FremdprotokollModal'
 
 const isElectron = typeof window !== 'undefined' && !!window.electronAPI
 const isServer   = typeof window !== 'undefined' && !!window.__SERVER_MODE__
@@ -129,6 +130,7 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
   const [confirmClose,         setConfirmClose]         = useState(false)
   const [showGesamtprotokoll,  setShowGesamtprotokoll]  = useState(false)
   const [showMitschrift,       setShowMitschrift]       = useState(false)
+  const [showFremdprotokoll,   setShowFremdprotokoll]   = useState(false)
   const [showProtocolEmail,    setShowProtocolEmail]    = useState(false)
   const [emailMode,            setEmailMode]            = useState('send')   // 'send' | 'freigabe'
   const [printAttachmentData,  setPrintAttachmentData]  = useState({})  // attId → base64
@@ -385,6 +387,75 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
       ...(neueTasks.length ? { actionItems: [...tasks, ...neueTasks] } : {}),
     })
     setShowMitschrift(false)
+  }
+
+  // ── Fremdes Protokoll einhaengen ──────────────────────────────────────────
+  //
+  // Es entsteht EIN Hauptpunkt als Behaelter, die fremden Punkte haengen als
+  // Unterpunkte darunter. Damit greift alles, was es schon gibt: Ein- und
+  // Ausklappen, Verschieben, Loeschen des ganzen Abschnitts in einem Zug.
+  //
+  // Die fremde Nummer steht in `fremdNr`, nicht in `no`: `renumberItems`
+  // schreibt alle Nummern neu, sobald irgendwo geloescht wird, und dann waere
+  // gerade die Nummer weg, die man im Gespraech mit dem anderen Buero braucht.
+  const fremdprotokollEinhaengen = ({ kopf, punkte }) => {
+    const items = protocol.agendaItems ?? []
+    const nr = items.filter(it => (it.level ?? 1) === 1)
+                    .reduce((m, it) => Math.max(m, parseInt(it.no) || 0), 0) + 1
+
+    // Die Bezeichnung kommt aus dem Kopf des fremden Protokolls und enthaelt
+    // die Nummer oft schon ("Protokoll der TGA-Besprechung Nr. 12"). Dann
+    // nicht noch einmal anhaengen, sonst steht "Nr. 12 Nr. 12" da.
+    const bezeichnung = (kopf.bezeichnung || '').trim() || 'Fremdes Protokoll'
+    const nummerDrin  = kopf.nummer
+      && new RegExp(`(?:nr\\.?|nummer)\\s*${kopf.nummer}\\b`, 'i').test(bezeichnung)
+    const titel = [
+      bezeichnung,
+      kopf.nummer && !nummerDrin ? `Nr. ${kopf.nummer}` : null,
+      kopf.datum  ? `vom ${formatDate(kopf.datum)}` : null,
+    ].filter(Boolean).join(' ')
+
+    const herkunft = [
+      kopf.verfasser ? `Verfasser: ${escHtml(kopf.verfasser)}` : null,
+      `eingebunden am ${formatDate(new Date().toISOString().slice(0, 10))}`,
+    ].filter(Boolean).join(' · ')
+
+    const behaelter = {
+      ...emptyAgendaItem(1),
+      no:    String(nr),
+      topic: titel,
+      // Der Satz steht so auch im Ausdruck. Er ist der Grund fuer die ganze
+      // Kennzeichnung: Wiedergabe, nicht eigene Feststellung.
+      discussion: `<p><em>Wiedergabe des Protokolls eines Dritten, keine Übernahme in die eigene `
+                + `Verantwortung.</em><br>${herkunft}</p>`,
+      fremd: {
+        bezeichnung:   kopf.bezeichnung || '',
+        nummer:        kopf.nummer || '',
+        datum:         kopf.datum || '',
+        verfasser:     kopf.verfasser || '',
+        eingebundenAm: new Date().toISOString().slice(0, 10),
+      },
+      ...(protocol.date ? { createdAt: `${protocol.date}T12:00:00.000Z` } : {}),
+    }
+
+    const kinder = punkte.map((p, i) => ({
+      ...emptyAgendaItem(2),
+      no:      `${nr}.${i + 1}`,
+      fremdNr: p.nummer || '',
+      topic:   p.thema || '',
+      discussion: [
+        p.text ? `<p>${escHtml(p.text)}</p>` : '',
+        (p.zustaendig || p.frist)
+          ? `<p>${[p.zustaendig ? `Zuständig: ${escHtml(p.zustaendig)}` : null,
+                   p.frist ? `Frist: ${formatDate(p.frist)}` : null]
+                  .filter(Boolean).join(' · ')}</p>`
+          : '',
+      ].filter(Boolean).join(''),
+      ...(protocol.date ? { createdAt: `${protocol.date}T12:00:00.000Z` } : {}),
+    }))
+
+    change({ agendaItems: [...items, behaelter, ...kinder] })
+    setShowFremdprotokoll(false)
   }
 
   // Live sync: whenever agenda changes, create/move/remove protocol items immediately.
@@ -1060,6 +1131,10 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
                       title="Aus einem Teams-Transkript Punkte vorschlagen lassen">
                 <ListChecks size={14} /> Mitschrift einlesen
               </button>
+              <button className="btn-secondary text-sm" onClick={() => setShowFremdprotokoll(true)}
+                      title="Das Protokoll eines anderen Büros als eigenen Abschnitt einhängen">
+                <FileInput size={14} /> Fremdprotokoll
+              </button>
               <span className="text-xs text-gray-400">
                 Teams-Transkript (.vtt) → Vorschlag für Punkte. Wird angehängt, nicht eingemischt.
               </span>
@@ -1252,6 +1327,14 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
           protocol={protocol}
           onClose={() => setShowEmailModal(false)}
           onSent={() => change({ agendaSentAt: new Date().toISOString() })}
+        />
+      )}
+
+      {showFremdprotokoll && (
+        <FremdprotokollModal
+          projektId={protocol.projectId}
+          onApply={fremdprotokollEinhaengen}
+          onClose={() => setShowFremdprotokoll(false)}
         />
       )}
 

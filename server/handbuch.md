@@ -235,6 +235,39 @@ danach ganz normal bearbeiten, umsortieren und ergänzen.
 Die Mitschrift geht an die KI-Rechner im eigenen Büro, nicht an einen Dienst im
 Internet.
 
+### Ein fremdes Protokoll einbinden
+
+Sie sitzen in Ihrer Besprechung und haben das Protokoll eines anderen Büros
+vor sich, etwa von der TGA-Planung. Über den Protokollpunkten steht
+**„Fremdprotokoll"**.
+
+1. Das PDF in das Fenster ziehen. Es wird in Ihrem Browser gelesen, die Datei
+   verlässt den Rechner nicht.
+2. Bezeichnung, Nummer, Datum und Verfasser werden aus dem Kopf des Dokuments
+   übernommen, soweit sie dort stehen. Prüfen und ergänzen Sie sie.
+3. **Punkte erkennen** klicken. Sie bekommen eine Liste zum Abhaken.
+4. **Übernehmen.** Die Punkte hängen dann als eigener Abschnitt am Ende Ihres
+   Protokolls und lassen sich wie jeder andere Punkt zuklappen.
+
+Der Abschnitt ist **grau hinterlegt und als Fremdprotokoll gekennzeichnet**,
+auch im Ausdruck, mit dem Hinweis „Wiedergabe des Protokolls eines Dritten,
+keine Übernahme in die eigene Verantwortung". Das ist Absicht: Sie geben
+wieder, was ein anderer protokolliert hat, Sie machen es sich nicht zu eigen.
+
+Jeder übernommene Punkt behält seine **Nummer aus dem fremden Protokoll** (als
+graues Kästchen, z. B. 4.2) und bekommt zusätzlich seine Nummer bei Ihnen. So
+können Sie im Gespräch sagen „euer Punkt 4.2" und müssen nicht übersetzen.
+
+Zwei Dinge, die nicht gehen:
+
+- **Ein eingescanntes PDF** enthält keinen Text, nur ein Bild. Das Fenster
+  sagt Ihnen das; dann hilft nur Einfügen oder Abtippen.
+- **Word-Dateien** kann das Programm nicht lesen. Speichern Sie das Protokoll
+  als PDF, oder fügen Sie den Inhalt in das Textfeld ein.
+
+Die Punktnummern und Termine stammen aus dem Dokument, nicht aus der
+KI-Auswertung. Lesen Sie sie trotzdem gegen, bevor Sie übernehmen.
+
 ### Woher eine Maßnahme kommt
 
 Jede Maßnahme, die Sie innerhalb eines Protokollpunktes anlegen, merkt sich

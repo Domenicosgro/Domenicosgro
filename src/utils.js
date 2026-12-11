@@ -657,6 +657,17 @@ export const emptyAgendaItem = (level = 1) => ({
   carriedFromId: null,
   createdAt: new Date().toISOString(),
   attachment: null,   // { name, mimeType, data (base64), size }
+  // ── Fremdprotokoll ────────────────────────────────────────────────────────
+  // `fremd` steht nur am BEHÄLTER (dem Hauptpunkt, der ein fremdes Protokoll
+  // aufnimmt): { bezeichnung, nummer, datum, verfasser, eingebundenAm }.
+  // `fremdNr` steht an den übernommenen Punkten und hält die Nummer, die sie
+  // IM FREMDEN PROTOKOLL hatten.
+  //
+  // Warum nicht einfach in `no`: `renumberItems` schreibt alle Nummern neu,
+  // sobald irgendwo ein Punkt gelöscht wird. Die fremde Nummer wäre dann weg,
+  // und genau sie braucht man im Gespräch mit dem anderen Büro („euer 4.2").
+  fremd: null,
+  fremdNr: '',
 })
 
 export const emptyActionItem = () => ({
