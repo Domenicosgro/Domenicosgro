@@ -658,8 +658,14 @@ export const emptyAgendaItem = (level = 1) => ({
   createdAt: new Date().toISOString(),
   attachment: null,   // { name, mimeType, data (base64), size }
   // ── Fremdprotokoll ────────────────────────────────────────────────────────
-  // `fremd` steht nur am BEHÄLTER (dem Hauptpunkt, der ein fremdes Protokoll
-  // aufnimmt): { bezeichnung, nummer, datum, verfasser, eingebundenAm }.
+  // `fremd` steht nur an den BEHÄLTERN eines fremden Protokolls und trägt die
+  // Rolle:
+  //   { rolle: 'reihe',   bezeichnung, ausgeblendet }
+  //       Die REIHE: ein fremdes Protokoll, das fortgeschrieben wird
+  //       („TGA-Besprechung"). Darunter hängen seine Ausgaben.
+  //   { rolle: 'ausgabe', bezeichnung, nummer, datum, verfasser, eingebundenAm }
+  //       EINE AUSGABE dieser Reihe („Nr. 12 vom 02.12.2026").
+  // Fehlt `rolle`, ist es eine Ausgabe (Altdaten aus der Zeit vor den Reihen).
   // `fremdNr` steht an den übernommenen Punkten und hält die Nummer, die sie
   // IM FREMDEN PROTOKOLL hatten.
   //
@@ -669,6 +675,196 @@ export const emptyAgendaItem = (level = 1) => ({
   fremd: null,
   fremdNr: '',
 })
+
+// ── Fremdprotokolle: Reihe, Ausgabe, Ausblenden ──────────────────────────────
+//
+// Ein fremdes Protokoll ist selten ein Einzelstück. Die TGA-Besprechung tagt
+// alle zwei Wochen, und beim nächsten Mal kommt Nr. 13. Damit die Ausgaben
+// zusammenbleiben, gibt es zwei Behälter-Ebenen:
+//
+//   1  Fremdprotokoll  TGA-Besprechung          ← Reihe   (fremd.rolle 'reihe')
+//   1.1   Nr. 12 vom 02.12.2026                 ← Ausgabe (fremd.rolle 'ausgabe')
+//   1.1.1   [4.2] Lüftungszentrale              ← Punkt   (fremdNr '4.2')
+//
+// Drei Ebenen sind das Maximum des Protokolls (siehe `renumberItems`). Das
+// trägt, weil die Gliederung des fremden Protokolls in `fremdNr` steckt
+// („4.2") und nicht in der eigenen Einrückung.
+export const FREMD_REIHE   = 'reihe'
+export const FREMD_AUSGABE = 'ausgabe'
+
+/** 'reihe' | 'ausgabe' | null — Altdaten ohne `rolle` gelten als Ausgabe. */
+export const fremdRolle = (item) =>
+  item?.fremd ? (item.fremd.rolle || FREMD_AUSGABE) : null
+
+export const istFremdReihe   = (item) => fremdRolle(item) === FREMD_REIHE
+export const istFremdAusgabe = (item) => fremdRolle(item) === FREMD_AUSGABE
+/** Gehört der Punkt zu einem fremden Protokoll (Behälter oder Inhalt)? */
+export const istFremd = (item) => !!item?.fremd || !!item?.fremdNr
+
+const ebene        = (it) => Math.min(Math.max(it?.level ?? 1, 1), 3)
+const teilbaumEnde = (items, idx) => {
+  const lvl = ebene(items[idx])
+  let i = idx + 1
+  while (i < items.length && ebene(items[i]) > lvl) i++
+  return i
+}
+
+/**
+ * Die Behälter über einem Punkt: { reihe, ausgabe } (je null, wenn es keinen
+ * gibt). Gesucht wird nach oben über die Einrückung — so steht die Herkunft
+ * auch an einem Punkt fest, der selbst nichts davon weiß.
+ */
+export const fremdKontext = (items = [], idx) => {
+  let reihe = null, ausgabe = null
+  if (!items[idx]) return { reihe, ausgabe }
+  if (istFremdReihe(items[idx]))   reihe   = items[idx]
+  if (istFremdAusgabe(items[idx])) ausgabe = items[idx]
+  let lvl = ebene(items[idx])
+  for (let i = idx - 1; i >= 0 && lvl > 1; i--) {
+    if (ebene(items[i]) >= lvl) continue
+    lvl = ebene(items[i])
+    if (istFremdReihe(items[i]))   reihe   = reihe   || items[i]
+    if (istFremdAusgabe(items[i])) ausgabe = ausgabe || items[i]
+  }
+  return { reihe, ausgabe }
+}
+
+/**
+ * Ist dieser Punkt ausgeblendet, weil sein fremdes Protokoll ausgeblendet ist?
+ * Das Ausblenden sitzt am obersten Behälter und gilt für alles darunter: Es
+ * wäre sonst möglich, die Reihe auszublenden und die Punkte trotzdem zu
+ * drucken — ohne den Satz, der sagt, dass es nicht die eigene Feststellung ist.
+ */
+export const fremdAusgeblendet = (items = [], idx) => {
+  const it = items[idx]
+  if (!it) return false
+  if (it.fremd?.ausgeblendet) return true
+  const { reihe, ausgabe } = fremdKontext(items, idx)
+  return !!(reihe?.fremd?.ausgeblendet || ausgabe?.fremd?.ausgeblendet)
+}
+
+/** Die Punkte, die in Druck, PDF und Word erscheinen. */
+export const sichtbareItems = (items = []) =>
+  items.filter((_, i) => !fremdAusgeblendet(items, i))
+
+/**
+ * Die Ziele, an die eine weitere Ausgabe angehängt werden kann:
+ * [{ id, name, ausgaben, altbestand }]. `altbestand` heißt: ein fremdes
+ * Protokoll aus der Zeit vor den Reihen — es wird beim Anhängen zur Reihe.
+ */
+export const fremdZiele = (items = []) => {
+  const ziele = []
+  items.forEach((it, i) => {
+    if (istFremdReihe(it)) {
+      ziele.push({
+        id:    it.id,
+        name:  (it.fremd.bezeichnung || it.topic || 'Fremdprotokoll').trim(),
+        ausgaben: items.slice(i + 1, teilbaumEnde(items, i)).filter(istFremdAusgabe).length,
+        altbestand: false,
+      })
+    } else if (istFremdAusgabe(it) && !fremdKontext(items, i).reihe) {
+      ziele.push({
+        id:    it.id,
+        name:  (it.fremd.bezeichnung || it.topic || 'Fremdprotokoll').trim(),
+        ausgaben: 1,
+        altbestand: true,
+      })
+    }
+  })
+  return ziele
+}
+
+/**
+ * Eine weitere Ausgabe einhängen.
+ *
+ * `zielId` null → neue Reihe am Ende. Zeigt `zielId` auf eine Reihe, kommt die
+ * Ausgabe hinter deren letzte. Zeigt es auf ein einzelnes fremdes Protokoll aus
+ * den Altdaten, wird daraus erst eine Reihe: Der Behälter rückt eine Ebene ein,
+ * seine Punkte mit ihm, und darüber entsteht die Reihe.
+ *
+ * `reihe`, `ausgabe` und `punkte` sind fertige Punkte (Titel, Text und
+ * Kennzeichnung baut der Aufrufer) — hier wird nur Position und Ebene gesetzt.
+ */
+export const fremdAnhaengen = (items = [], zielId, { reihe, ausgabe, punkte = [] }) => {
+  const liste = [...items]
+  const auf   = (it, lvl) => ({ ...it, level: Math.min(lvl, 3) })
+  const neu   = (lvl) => [auf(ausgabe, lvl), ...punkte.map(p => auf(p, lvl + 1))]
+
+  let zielIdx = zielId ? liste.findIndex(it => it.id === zielId) : -1
+  // Eine Ausgabe als Ziel: gemeint ist ihre Reihe.
+  if (zielIdx >= 0 && istFremdAusgabe(liste[zielIdx])) {
+    const r = fremdKontext(liste, zielIdx).reihe
+    if (r) zielIdx = liste.findIndex(it => it.id === r.id)
+  }
+
+  // 1 · Neue Reihe am Ende
+  if (zielIdx < 0) return renumberItems([...liste, auf(reihe, 1), ...neu(2)])
+
+  // 2 · Bestehende Reihe
+  if (istFremdReihe(liste[zielIdx])) {
+    const ende = teilbaumEnde(liste, zielIdx)
+    return renumberItems([...liste.slice(0, ende), ...neu(2), ...liste.slice(ende)])
+  }
+
+  // 3 · Altbestand: einzelnes fremdes Protokoll wird zur Reihe
+  const ende  = teilbaumEnde(liste, zielIdx)
+  const alt   = liste.slice(zielIdx, ende)
+  const stufe = ebene(liste[zielIdx])
+  // Eingerückt wird um den Abstand zur Ebene 2. Mehr als Ebene 3 gibt es
+  // nicht: Ein Unterpunkt, der dort schon steht, bleibt stehen, statt aus der
+  // Gliederung zu fallen.
+  const tiefer = alt.map(it => auf(it, ebene(it) + (2 - stufe)))
+  return renumberItems([
+    ...liste.slice(0, zielIdx),
+    auf({
+      ...reihe,
+      fremd: {
+        ...(reihe?.fremd || {}),
+        rolle:        FREMD_REIHE,
+        // War das Einzelstueck ausgeblendet, bleibt es das auch als Reihe.
+        ausgeblendet: !!liste[zielIdx].fremd?.ausgeblendet,
+      },
+    }, 1),
+    ...tiefer,
+    ...neu(2),
+    ...liste.slice(ende),
+  ])
+}
+
+/**
+ * Der Name der Reihe aus der Bezeichnung einer Ausgabe.
+ *
+ * Im Kopf eines fremden Protokolls steht meist „Protokoll der TGA-Besprechung
+ * Nr. 12". Die Nummer gehört an die Ausgabe, nicht an die Reihe — sonst hieße
+ * die Reihe für immer nach ihrer ersten Ausgabe, und die Folgeausgabe Nr. 13
+ * stünde unter „… Nr. 12".
+ */
+export const fremdReiheTitel = (bezeichnung) => {
+  const roh = String(bezeichnung ?? '').trim()
+  const ohne = roh.replace(/[\s,;·–-]*(?:nr\.?|nummer)\s*[\d/.-]+\s*$/i, '').trim()
+  return ohne || roh
+}
+
+/**
+ * Alle Nummern neu aus der Position ableiten. Stand bis Dezember 2026 in
+ * `ProtocolItems`; liegt hier, weil auch das Einhängen eines fremden
+ * Protokolls neu nummerieren muss.
+ */
+export const renumberItems = (items = []) => {
+  const parentNo = { 1: '', 2: '', 3: '' }
+  const counter  = { 1: 0,  2: 0,  3: 0  }
+  return items.map(item => {
+    const lvl = ebene(item)
+    if (lvl < 3) counter[3] = 0
+    if (lvl < 2) counter[2] = 0
+    counter[lvl]++
+    let no
+    if      (lvl === 1) { no = String(counter[1]);             parentNo[1] = no }
+    else if (lvl === 2) { no = `${parentNo[1]}.${counter[2]}`; parentNo[2] = no }
+    else                { no = `${parentNo[2]}.${counter[3]}` }
+    return { ...item, no }
+  })
+}
 
 export const emptyActionItem = () => ({
   id: uid(),

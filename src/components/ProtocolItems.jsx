@@ -1,8 +1,11 @@
 import React, { useState, useEffect } from 'react'
 import { Plus, Trash2, FileText, IndentIncrease, IndentDecrease, Search, X,
          CheckCircle2, Circle, User, Calendar, Paperclip, ExternalLink, GripVertical,
-         ChevronRight, ChevronDown, CalendarClock, Info } from 'lucide-react'
-import { emptyAgendaItem, emptyActionItem, uid, formatDate, massnahmenZuPunkt } from '../utils'
+         ChevronRight, ChevronDown, CalendarClock, Info, Eye, EyeOff,
+         Files } from 'lucide-react'
+import { emptyAgendaItem, emptyActionItem, uid, formatDate, massnahmenZuPunkt,
+         renumberItems, istFremdReihe, istFremdAusgabe, fremdKontext,
+         fremdAusgeblendet, FREMD_AUSGABE } from '../utils'
 import RichTextEditor, { stripHtml } from './RichTextEditor'
 import ContactAutocomplete from './ContactAutocomplete'
 import { attachmentStore } from '../attachmentStore'
@@ -76,23 +79,6 @@ function moveSubtree(items, sourceId, insertBeforeIdx) {
   return [...without.slice(0, target), ...subtree, ...without.slice(target)]
 }
 
-// Renumber all items based purely on their position in the array.
-function renumberItems(items) {
-  const parentNo = { 1: '', 2: '', 3: '' }
-  const counter  = { 1: 0,  2: 0,  3: 0  }
-  return items.map(item => {
-    const lvl = Math.min(Math.max(item.level ?? 1, 1), 3)
-    if (lvl < 3) counter[3] = 0
-    if (lvl < 2) counter[2] = 0
-    counter[lvl]++
-    let no
-    if      (lvl === 1) { no = String(counter[1]);                       parentNo[1] = no }
-    else if (lvl === 2) { no = `${parentNo[1]}.${counter[2]}`;           parentNo[2] = no }
-    else                { no = `${parentNo[2]}.${counter[3]}` }
-    return { ...item, no }
-  })
-}
-
 // Suggest number for a new child (uses max existing suffix to avoid gaps)
 function suggestChildNo(items, parentIdx) {
   const parent      = items[parentIdx]
@@ -142,8 +128,11 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
   // Drag-and-drop state
   const [dragId,  setDragId]  = useState(null)   // id of item being dragged
   const [dropIdx, setDropIdx] = useState(null)   // insert-before index in `items`
-  // Collapse state
-  const [collapsed, setCollapsed] = useState(new Set())
+  // Collapse state. Fremde Protokolle starten zugeklappt: Vierzig fremde
+  // Punkte ueber dem eigenen ersten Punkt sind keine Arbeitsgrundlage.
+  const [collapsed, setCollapsed] = useState(
+    () => new Set((items ?? []).filter(it => it.fremd).map(it => it.id))
+  )
   const toggleCollapse = (id) => setCollapsed(prev => {
     const next = new Set(prev); next.has(id) ? next.delete(id) : next.add(id); return next
   })
@@ -261,22 +250,59 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
   // noch lesen koennen, woher sie stammt. Deshalb bekommt die Massnahme auch
   // keine protocolItemId auf den fremden Punkt: Sie wuerde mit ihm
   // verschwinden.
-  const fremdBehaelter = (idx) => {
-    for (let i = idx; i >= 0; i--) {
-      if (items[i]?.fremd) return items[i]
-    }
-    return null
-  }
-
   const quelleText = (item, idx) => {
-    const b = fremdBehaelter(idx)
-    // Der Titel des Behaelters ist die Herkunft: Er ist beim Einhaengen
+    // Die Titel der Behaelter sind die Herkunft: Sie sind beim Einhaengen
     // zusammengesetzt worden (Bezeichnung, Nummer, Datum) und seitdem
-    // womoeglich von Hand korrigiert. Ihn noch einmal aus den Einzelteilen
+    // womoeglich von Hand korrigiert. Sie noch einmal aus den Einzelteilen
     // zu bauen hiesse, eine zweite Wahrheit zu fuehren - und sie stand beim
     // ersten Versuch prompt als "Nr. 12 Nr. 12" da.
-    const herkunft = (b?.topic || '').trim() || 'fremdes Protokoll'
+    //
+    // Reihe UND Ausgabe: Die Reihe heisst "TGA-Besprechung", die Ausgabe
+    // "Nr. 12 vom 02.12.2026". Nur eine von beiden waere keine Quellenangabe.
+    const { reihe, ausgabe } = fremdKontext(items, idx)
+    const teile = [reihe?.topic, ausgabe?.topic].map(t => (t || '').trim()).filter(Boolean)
+    const herkunft = teile.join(', ') || 'fremdes Protokoll'
     return `Quelle: ${herkunft}${item.fremdNr ? `, Pkt. ${item.fremdNr}` : ''}`
+  }
+
+  // ── Kennzeichnen und ausblenden ────────────────────────────────────────────
+  //
+  // Nicht jedes fremde Protokoll kommt als Datei. Manches wird abgetippt oder
+  // aus einer Mail eingefuegt, und dann muss ein eigener Punkt nachtraeglich
+  // als Fremdprotokoll zu kennzeichnen sein - sonst liest der Empfaenger die
+  // Wiedergabe als eigene Feststellung.
+  const alsFremdKennzeichnen = (id) => {
+    if (readOnly) return
+    const heute = new Date().toISOString().slice(0, 10)
+    onChange(items.map(it => it.id === id ? {
+      ...it,
+      fremd: {
+        rolle:         FREMD_AUSGABE,
+        bezeichnung:   (it.topic || '').trim(),
+        nummer:        '',
+        datum:         '',
+        verfasser:     '',
+        eingebundenAm: heute,
+        ausgeblendet:  false,
+      },
+    } : it))
+  }
+
+  const fremdKennzeichnungWeg = (id) => {
+    if (readOnly) return
+    onChange(items.map(it => it.id === id ? { ...it, fremd: null } : it))
+  }
+
+  // Ausblenden heisst: nicht mitdrucken. Am Bildschirm bleibt der Abschnitt
+  // erreichbar - man muss darin arbeiten koennen, auch wenn er nicht in den
+  // Umlauf geht. Beim Ausblenden faltet er sich einmal zusammen.
+  const fremdSichtbarkeit = (id) => {
+    if (readOnly) return
+    const jetztAus = !items.find(it => it.id === id)?.fremd?.ausgeblendet
+    onChange(items.map(it => it.id === id
+      ? { ...it, fremd: { ...(it.fremd || {}), ausgeblendet: jetztAus } }
+      : it))
+    if (jetztAus) setCollapsed(prev => new Set(prev).add(id))
   }
 
   const fremdUebernehmen = (item, idx, art) => {
@@ -600,11 +626,16 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
           const isDragging = dragId === item.id
           // Durch Einklappen verborgen: am Bildschirm aus, im Ausdruck sichtbar.
           const hiddenByCollapse = !q && isHiddenByCollapse(items, realIdx, collapsed)
+          // Ausgeblendetes Fremdprotokoll: genau umgekehrt - am Bildschirm da,
+          // im Ausdruck nicht. Gilt fuer den Behaelter und alles darunter.
+          const fremdWeg   = fremdAusgeblendet(items, realIdx)
+          const istReihe   = istFremdReihe(item)
+          const istAusgabe = istFremdAusgabe(item)
           // Anzahl der durch Einklappen dieses Punkts verborgenen Unterpunkte
           const collapsedCount = collapsed.has(item.id) ? subtreeEnd(items, realIdx) - realIdx - 1 : 0
 
           return (
-            <div key={item.id} data-item-id={item.id} className={`protocol-item ${isDragging ? 'opacity-40' : ''} ${hiddenByCollapse ? 'hidden print:block' : ''}`}>
+            <div key={item.id} data-item-id={item.id} className={`protocol-item ${isDragging ? 'opacity-40' : ''} ${hiddenByCollapse ? 'hidden print:block' : ''} ${fremdWeg ? 'no-print' : ''}`}>
               <div
                 className={`${s.indent} print-level-${lvl} rounded-lg ${s.borderL} pl-2 pr-3 py-3 space-y-2
                   ${gray ? 'bg-gray-50 opacity-60'
@@ -682,10 +713,27 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
                       darunter ihre fremde Nummer. Beides wird MITGEDRUCKT -
                       ein fremdes Protokoll darf nicht aussehen wie eine eigene
                       Feststellung. */}
-                  {item.fremd && (
+                  {istReihe && (
                     <span className="badge text-xs flex-shrink-0 bg-slate-600 text-white"
-                          title="Wiedergabe eines fremden Protokolls">
+                          title="Fremdes Protokoll, das fortgeschrieben wird. Folgeausgaben kommen als Unterpunkte darunter.">
                       Fremdprotokoll
+                    </span>
+                  )}
+                  {istAusgabe && (
+                    <span className={`badge text-xs flex-shrink-0 ${
+                            fremdKontext(items, realIdx).reihe
+                              ? 'bg-slate-300 text-slate-800'
+                              : 'bg-slate-600 text-white'}`}
+                          title="Eine Ausgabe eines fremden Protokolls - Wiedergabe, keine eigene Feststellung">
+                      {fremdKontext(items, realIdx).reihe ? 'Ausgabe' : 'Fremdprotokoll'}
+                    </span>
+                  )}
+                  {/* Nur am Behälter, der das Ausblenden trägt – an jedem
+                      Unterpunkt wiederholt wäre es Lärm statt Hinweis. */}
+                  {item.fremd?.ausgeblendet && (
+                    <span className="badge text-xs flex-shrink-0 bg-amber-100 text-amber-800 border border-amber-300 no-print"
+                          title="Dieser Abschnitt wird nicht mitgedruckt - weder im PDF noch im Word-Export noch in der E-Mail">
+                      Nicht im Ausdruck
                     </span>
                   )}
                   {item.fremdNr && (
@@ -721,7 +769,8 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
 
                   {/* Fremder Punkt: in das eigene Protokoll uebernehmen. Nur am
                       Bildschirm - im Ausdruck waere es ein Knopf ins Leere. */}
-                  {!readOnly && !gray && item.fremdNr !== undefined && (item.fremdNr || fremdBehaelter(realIdx)) && (
+                  {!readOnly && !gray && !item.fremd
+                    && (item.fremdNr || fremdKontext(items, realIdx).ausgabe) && (
                     item.uebernommen
                       ? <span className="badge text-xs flex-shrink-0 bg-green-100 text-green-700 no-print"
                               title="Dieser Punkt wurde in das eigene Protokoll übernommen">
@@ -743,6 +792,33 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
 
                   {!readOnly && !gray && (
                     <div className="flex items-center gap-1 no-print flex-shrink-0">
+                      {/* Ausblenden sitzt am obersten Behaelter: Eine einzelne
+                          Ausgabe innerhalb einer Reihe laesst sich ebenso
+                          ausblenden wie die ganze Reihe. */}
+                      {item.fremd && (
+                        <button className={`btn-ghost p-1 ${item.fremd.ausgeblendet
+                                   ? 'text-amber-600 hover:text-amber-700'
+                                   : 'text-gray-400 hover:text-brand-600'}`}
+                          onClick={() => fremdSichtbarkeit(item.id)}
+                          title={item.fremd.ausgeblendet
+                                   ? 'Wieder mitdrucken'
+                                   : 'Nicht mitdrucken (bleibt am Bildschirm erhalten)'}>
+                          {item.fremd.ausgeblendet ? <EyeOff size={13} /> : <Eye size={13} />}
+                        </button>
+                      )}
+                      {item.fremd
+                        ? <button className="btn-ghost p-1 text-slate-500 hover:text-slate-700"
+                            onClick={() => fremdKennzeichnungWeg(item.id)}
+                            title="Kennzeichnung als Fremdprotokoll entfernen">
+                            <Files size={13} />
+                          </button>
+                        : !item.fremdNr && !fremdKontext(items, realIdx).ausgabe && (
+                            <button className="btn-ghost p-1 text-gray-400 hover:text-slate-700"
+                              onClick={() => alsFremdKennzeichnen(item.id)}
+                              title="Als Fremdprotokoll kennzeichnen (Wiedergabe eines Dritten)">
+                              <Files size={13} />
+                            </button>
+                          )}
                       <button className="btn-ghost p-1 text-gray-400 hover:text-brand-600 disabled:opacity-30"
                         onClick={() => changeLevel(item.id, 1)} disabled={lvl >= 3} title="Einrücken (Unterpunkt)">
                         <IndentIncrease size={13} />

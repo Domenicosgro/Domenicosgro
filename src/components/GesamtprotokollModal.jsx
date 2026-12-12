@@ -1,6 +1,6 @@
 import React from 'react'
 import { X, Printer, Layers } from 'lucide-react'
-import { formatDate, buildProtocolNo, getChainNo } from '../utils'
+import { formatDate, buildProtocolNo, getChainNo, sichtbareItems } from '../utils'
 import { stripHtml } from './RichTextEditor'
 
 function esc(str) {
@@ -35,7 +35,7 @@ function buildPrintHtml(chain, allProtocols, logoDataUrl, today, clientLogoDataU
   const sections = chain.map((protocol, pi) => {
     const chainNo    = getChainNo(protocol, allProtocols)
     const protocolNo = buildProtocolNo(protocol.projectName, protocol.date, chainNo, protocol.meetingType)
-    const items      = protocol.agendaItems ?? []
+    const items      = sichtbareItems(protocol.agendaItems ?? [])
 
     const itemRows = items.map((item, i) => {
       const lvl  = item.level ?? 1
@@ -108,7 +108,7 @@ ${sections}
 export default function GesamtprotokollModal({ protocol, protocols, logoDataUrl, clientLogoDataUrl, onClose }) {
   const today      = new Date().toISOString().slice(0, 10)
   const chain      = buildChain(protocol, protocols)
-  const totalItems = chain.reduce((s, p) => s + (p.agendaItems ?? []).length, 0)
+  const totalItems = chain.reduce((s, p) => s + sichtbareItems(p.agendaItems ?? []).length, 0)
 
   const handlePrint = () => {
     const html   = buildPrintHtml(chain, protocols, logoDataUrl, today, clientLogoDataUrl)
@@ -184,7 +184,7 @@ export default function GesamtprotokollModal({ protocol, protocols, logoDataUrl,
             {chain.map((p, pi) => {
               const chainNo    = getChainNo(p, protocols)
               const protocolNo = buildProtocolNo(p.projectName, p.date, chainNo, p.meetingType)
-              const items      = p.agendaItems ?? []
+              const items      = sichtbareItems(p.agendaItems ?? [])
 
               return (
                 <div key={p.id} className={pi > 0 ? 'pt-6 border-t border-gray-200' : ''}>

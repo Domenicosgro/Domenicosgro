@@ -29,7 +29,7 @@ function apiHeaders() {
   return h
 }
 
-export default function FremdprotokollModal({ projektId, onApply, onClose }) {
+export default function FremdprotokollModal({ projektId, ziele = [], onApply, onClose }) {
   const [gelesen,  setGelesen]  = useState(null)   // { text, zeilen, seiten, scan }
   const [kopf,     setKopf]     = useState({ bezeichnung: '', nummer: '', datum: '', verfasser: '' })
   const [dateiName, setDateiName] = useState('')
@@ -39,6 +39,9 @@ export default function FremdprotokollModal({ projektId, onApply, onClose }) {
   const [ergebnis, setErgebnis] = useState(null)
   const [gewaehlt, setGewaehlt] = useState(new Set())
   const [ueberZiehen, setUeberZiehen] = useState(false)
+  // Wohin die Punkte gehen: '' = neues Fremdprotokoll, sonst die ID der Reihe,
+  // deren Folgeausgabe das ist.
+  const [zielId,   setZielId]   = useState('')
   const dateiRef = useRef(null)
 
   const uebernehmenKopf = (gl, name) => {
@@ -123,7 +126,7 @@ export default function FremdprotokollModal({ projektId, onApply, onClose }) {
   const uebernehmen = () => {
     const punkte = (ergebnis?.punkte || []).filter((_, i) => gewaehlt.has(i))
     if (!punkte.length) return
-    onApply({ kopf, punkte })
+    onApply({ kopf, punkte, zielId: zielId || null })
   }
 
   const bereit = !!gelesen && !laeuft
@@ -179,6 +182,34 @@ export default function FremdprotokollModal({ projektId, onApply, onClose }) {
                   onChange={e => textUebernehmen(e.target.value)}
                 />
               </div>
+
+              {/* Folgeausgabe oder neues Fremdprotokoll. Die Reihe haelt die
+                  Ausgaben zusammen - sonst steht die TGA-Besprechung nach
+                  einem halben Jahr als zwölf einzelne Hauptpunkte im
+                  Protokoll, in der Reihenfolge des Einlesens. */}
+              {ziele.length > 0 && (
+                <div>
+                  <label className="block text-xs font-medium text-gray-500 uppercase tracking-wide mb-1">
+                    Einhängen
+                  </label>
+                  <select className="input text-sm" value={zielId}
+                          onChange={e => setZielId(e.target.value)}>
+                    <option value="">Als neues Fremdprotokoll</option>
+                    {ziele.map(z => (
+                      <option key={z.id} value={z.id}>
+                        Als Folgeausgabe von: {z.name}
+                        {z.ausgaben ? ` (${z.ausgaben} ${z.ausgaben === 1 ? 'Ausgabe' : 'Ausgaben'})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                  {zielId && ziele.find(z => z.id === zielId)?.altbestand && (
+                    <p className="text-xs text-gray-500 mt-1">
+                      Aus dem bisherigen Einzelabschnitt wird dabei eine Reihe – die vorhandenen
+                      Punkte rücken eine Ebene ein und bleiben erhalten.
+                    </p>
+                  )}
+                </div>
+              )}
 
               {/* Kopfdaten: so weit wie möglich aus dem Dokument gelesen,
                   immer von Hand änderbar. Sie stehen später über dem
@@ -290,7 +321,9 @@ export default function FremdprotokollModal({ projektId, onApply, onClose }) {
             <FileText size={12} />
             {ergebnis
               ? `${gewaehlt.size} von ${ergebnis.punkte.length} ausgewählt`
-              : 'Die Punkte kommen als eigener, zugeklappter Abschnitt ans Ende.'}
+              : zielId
+                ? 'Die Punkte kommen als weitere Ausgabe unter das vorhandene Fremdprotokoll.'
+                : 'Die Punkte kommen als eigener, zugeklappter Abschnitt ans Ende.'}
           </div>
           <div className="flex gap-2">
             <button className="btn-secondary" onClick={onClose}>Abbrechen</button>

@@ -1,5 +1,5 @@
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
-import { formatDate, punktLabel, massnahmenZuPunkt } from './utils'
+import { formatDate, punktLabel, massnahmenZuPunkt, sichtbareItems } from './utils'
 import { attachmentStore } from './attachmentStore'
 
 const STATUS_LABELS   = { offen: 'Offen', in_arbeit: 'In Arbeit', erledigt: 'Erledigt', verschoben: 'Verschoben' }
@@ -218,7 +218,9 @@ export async function buildProtocolPdf(protocol, protocolNo, logoDataUrl, client
   }
 
   // ── Protokollpunkte ─────────────────────────────────────────────────────────
-  const items   = protocol.agendaItems ?? []
+  // Ausgeblendete Fremdprotokolle bleiben draußen: Sie sind Arbeitsgrundlage
+  // am Bildschirm, nicht Teil des Protokolls, das in den Umlauf geht.
+  const items   = sichtbareItems(protocol.agendaItems ?? [])
   const actions = protocol.actionItems ?? []
   // Neu eingefügte Punkte (ohne carriedFromId) nur hervorheben, wenn es auch
   // übernommene Punkte gibt – analog zur Bildschirm-/Druckansicht.

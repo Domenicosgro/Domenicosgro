@@ -278,6 +278,49 @@ eigene Maßnahme, mit einer Zeile dazu, woher es stammt: „Quelle: Protokoll de
 TGA-Besprechung Nr. 12 vom 02.12.2026, Pkt. 4.2". Der fremde Punkt bekommt ein
 grünes **✓ übernommen**, damit Sie ihn nicht zweimal holen.
 
+**Folgeausgaben kommen darunter.** Die TGA-Besprechung tagt alle zwei Wochen,
+und beim nächsten Mal kommt Nr. 13. Damit die Ausgaben zusammenbleiben, steht
+im Einlesefenster oben eine Auswahl **Einhängen**:
+
+- *Als neues Fremdprotokoll* – es entsteht ein neuer Abschnitt.
+- *Als Folgeausgabe von: …* – die Punkte kommen unter das Fremdprotokoll,
+  das schon im Protokoll steht.
+
+Danach sieht es so aus:
+
+    2      [Fremdprotokoll]  TGA-Besprechung
+    2.1      [Ausgabe]  Nr. 12 vom 02.12.2026
+    2.1.1      [4.2]  Lüftungszentrale
+    2.2      [Ausgabe]  Nr. 13 vom 09.12.2026
+    2.2.1      [3.1]  Heizkreisverteiler
+
+Der oberste Punkt ist die **Reihe** und trägt den Namen ohne Nummer; jede
+**Ausgabe** darunter trägt Nummer und Datum. Ein Fremdprotokoll, das Sie vor
+dieser Änderung eingebunden haben, wird beim ersten Anhängen von selbst zur
+Reihe – die vorhandenen Punkte rücken eine Ebene ein und bleiben erhalten.
+
+**Ein eigener Punkt lässt sich nachträglich kennzeichnen.** Nicht jedes fremde
+Protokoll kommt als Datei; manches wird abgetippt oder aus einer Mail
+eingefügt. Am Punkt steht dafür ein kleiner Knopf **Als Fremdprotokoll
+kennzeichnen**. Derselbe Knopf nimmt die Kennzeichnung wieder zurück.
+
+**Nicht mitdrucken.** Am Fremdprotokoll steht ein Auge. Damit blenden Sie den
+ganzen Abschnitt aus dem Ausdruck aus – im PDF, im Word-Export und in der
+E-Mail ist er dann nicht enthalten. Am Bildschirm bleibt er stehen, mit dem
+Hinweis **Nicht im Ausdruck**, und Sie können weiter darin arbeiten und
+einzelne Punkte übernehmen. Das Auge sitzt an der Reihe und an jeder Ausgabe:
+Sie können die ganze Reihe ausblenden oder nur eine einzelne Ausgabe.
+
+Zwei Dinge dazu, die Sie wissen sollten:
+
+- Die Nummern der übrigen Punkte bleiben, wie sie sind. Im Ausdruck entsteht
+  dadurch eine Lücke (1, 3, 4). Das ist Absicht: Eine Maßnahme, die auf
+  „Pkt. 2.1" verweist, und ein Punkt im Folgeprotokoll müssen dieselbe Nummer
+  behalten.
+- Was Sie **übernommen** haben, bleibt gedruckt. Es ist Ihr eigener Punkt, und
+  die Herkunft steht in seinem Text – auch dann, wenn das Fremdprotokoll
+  ausgeblendet oder später gelöscht ist.
+
 ### Einen Protokollpunkt löschen
 
 Ein Punkt, der aus einer früheren Besprechung mitläuft, lässt sich nicht mehr

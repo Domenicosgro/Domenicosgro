@@ -12,6 +12,8 @@
 import { createRequire } from 'module'
 import { zeilenAus, zeilenText, istScan, datumAus, kopfdatenAus, punkteAusZeilen }
   from '../src/fremdProtokollText.js'
+import { fremdRolle, fremdKontext, fremdAusgeblendet, sichtbareItems, fremdZiele,
+         fremdAnhaengen, renumberItems, fremdReiheTitel } from '../src/utils.js'
 
 // Die Serverseite ist CommonJS.
 const { punkteAus, abschnitte } = createRequire(import.meta.url)('../server/fremdprotokoll.js')
@@ -217,6 +219,189 @@ console.log('\nAbschnitte')
   pruefe('kurzer Text bleibt ein Abschnitt',
          abschnitte('eine Zeile', 500).teile.length === 1)
   pruefe('leer ergibt nichts', abschnitte('', 500).teile.length === 0)
+}
+
+// ── Reihen: Folgeausgaben, Ausblenden, Altbestand ───────────────────────────
+console.log('\nReihen, Ausgaben und Ausblenden')
+{
+  const P = (id, level, extra = {}) => ({ id, level, topic: id, ...extra })
+  const reihe   = (id, extra = {}) => P(id, 1, { fremd: { rolle: 'reihe', bezeichnung: id, ...extra } })
+  const ausgabe = (id, lvl, extra = {}) => P(id, lvl, { fremd: { rolle: 'ausgabe', ...extra } })
+  const fremdPunkt = (id, lvl, nr) => P(id, lvl, { fremdNr: nr })
+
+  // 1  TGA (Reihe)
+  // 1.1   Nr. 12            1.2   Nr. 13
+  // 1.1.1 [4.2]             1.2.1 [3.1]
+  // 2  Eigener Punkt
+  const welt = [
+    reihe('TGA'),
+    ausgabe('nr12', 2), fremdPunkt('p42', 3, '4.2'),
+    ausgabe('nr13', 2), fremdPunkt('p31', 3, '3.1'),
+    P('eigen', 1),
+  ]
+
+  pruefe('Rolle der Reihe', fremdRolle(welt[0]) === 'reihe', String(fremdRolle(welt[0])))
+  pruefe('Altdaten ohne Rolle gelten als Ausgabe',
+         fremdRolle({ fremd: { bezeichnung: 'alt' } }) === 'ausgabe')
+  pruefe('eigener Punkt hat keine Rolle', fremdRolle(welt[5]) === null)
+
+  const k = fremdKontext(welt, 2)
+  pruefe('Kontext kennt Reihe und Ausgabe', k.reihe?.id === 'TGA' && k.ausgabe?.id === 'nr12',
+         JSON.stringify([k.reihe?.id, k.ausgabe?.id]))
+  pruefe('zweite Ausgabe: richtige Zuordnung', fremdKontext(welt, 4).ausgabe?.id === 'nr13',
+         fremdKontext(welt, 4).ausgabe?.id)
+  pruefe('eigener Punkt hat keinen fremden Kontext',
+         !fremdKontext(welt, 5).reihe && !fremdKontext(welt, 5).ausgabe)
+
+  // Ausblenden der Reihe trifft alles darunter, aber nichts daneben
+  const reiheAus = [{ ...welt[0], fremd: { ...welt[0].fremd, ausgeblendet: true } }, ...welt.slice(1)]
+  pruefe('Reihe ausgeblendet: Behälter weg', fremdAusgeblendet(reiheAus, 0))
+  pruefe('Reihe ausgeblendet: Punkt weg', fremdAusgeblendet(reiheAus, 2))
+  pruefe('Reihe ausgeblendet: eigener Punkt bleibt', !fremdAusgeblendet(reiheAus, 5))
+  pruefe('sichtbareItems lässt nur den eigenen Punkt',
+         sichtbareItems(reiheAus).map(i => i.id).join(',') === 'eigen',
+         sichtbareItems(reiheAus).map(i => i.id).join(','))
+
+  // Eine EINZELNE Ausgabe ausblenden
+  const eineAus = welt.map(i => i.id === 'nr12'
+    ? { ...i, fremd: { ...i.fremd, ausgeblendet: true } } : i)
+  pruefe('einzelne Ausgabe: nur sie und ihre Punkte weg',
+         sichtbareItems(eineAus).map(i => i.id).join(',') === 'TGA,nr13,p31,eigen',
+         sichtbareItems(eineAus).map(i => i.id).join(','))
+
+  // Ziele zum Anhängen
+  const ziele = fremdZiele(welt)
+  pruefe('genau ein Ziel (die Reihe)', ziele.length === 1, JSON.stringify(ziele))
+  pruefe('Ziel zählt die Ausgaben', ziele[0]?.ausgaben === 2, String(ziele[0]?.ausgaben))
+  pruefe('Ausgabe in einer Reihe ist kein eigenes Ziel',
+         !ziele.some(z => z.id === 'nr12' || z.id === 'nr13'))
+
+  const altZiele = fremdZiele([ausgabe('alt', 1, { bezeichnung: 'Statik' }), fremdPunkt('a1', 2, '2')])
+  pruefe('Einzelstück ist ein Ziel und als Altbestand erkannt',
+         altZiele.length === 1 && altZiele[0].altbestand === true && altZiele[0].name === 'Statik',
+         JSON.stringify(altZiele))
+}
+
+// ── Einhängen ───────────────────────────────────────────────────────────────
+console.log('\nEinhängen einer Ausgabe')
+{
+  const bau = (id, lvl, extra = {}) => ({ id, level: lvl, topic: id, ...extra })
+  const neueReihe   = bau('R', 1, { fremd: { rolle: 'reihe', bezeichnung: 'TGA' } })
+  const neueAusgabe = bau('A', 2, { fremd: { rolle: 'ausgabe', nummer: '13' } })
+  const neuePunkte  = [bau('N1', 3, { fremdNr: '1.1' }), bau('N2', 3, { fremdNr: '1.2' })]
+  const paket = () => ({
+    reihe:   { ...neueReihe },
+    ausgabe: { ...neueAusgabe },
+    punkte:  neuePunkte.map(p => ({ ...p })),
+  })
+
+  // 1 · Neue Reihe am Ende
+  {
+    const vorher = [bau('eigen', 1)]
+    const raus   = fremdAnhaengen(vorher, null, paket())
+    pruefe('neue Reihe kommt ans Ende',
+           raus.map(i => `${i.no}:${i.id}`).join(' ') === '1:eigen 2:R 2.1:A 2.1.1:N1 2.1.2:N2',
+           raus.map(i => `${i.no}:${i.id}`).join(' '))
+    pruefe('Ebenen 1/2/3',
+           raus.slice(1).map(i => i.level).join('') === '1233',
+           raus.slice(1).map(i => i.level).join(''))
+  }
+
+  // 2 · An eine bestehende Reihe – und zwar VOR den eigenen Punkt danach
+  {
+    const vorher = [
+      bau('R0', 1, { fremd: { rolle: 'reihe', bezeichnung: 'TGA' } }),
+      bau('A0', 2, { fremd: { rolle: 'ausgabe', nummer: '12' } }),
+      bau('P0', 3, { fremdNr: '4.2' }),
+      bau('eigen', 1),
+    ]
+    const raus = fremdAnhaengen(vorher, 'R0', paket())
+    pruefe('Folgeausgabe steht hinter der ersten',
+           raus.map(i => `${i.no}:${i.id}`).join(' ')
+             === '1:R0 1.1:A0 1.1.1:P0 1.2:A 1.2.1:N1 1.2.2:N2 2:eigen',
+           raus.map(i => `${i.no}:${i.id}`).join(' '))
+    pruefe('fremde Nummern bleiben erhalten',
+           raus.find(i => i.id === 'N1').fremdNr === '1.1' &&
+           raus.find(i => i.id === 'P0').fremdNr === '4.2')
+
+    // Ziel ist eine Ausgabe -> gemeint ist ihre Reihe
+    const ueberAusgabe = fremdAnhaengen(vorher, 'A0', paket())
+    pruefe('eine Ausgabe als Ziel landet in ihrer Reihe',
+           ueberAusgabe.map(i => i.id).join(',') === raus.map(i => i.id).join(','),
+           ueberAusgabe.map(i => i.id).join(','))
+  }
+
+  // 3 · Altbestand: aus dem Einzelstück wird eine Reihe
+  {
+    const vorher = [
+      bau('alt', 1, { fremd: { bezeichnung: 'TGA Nr. 12' } }),   // ohne rolle = Altdaten
+      bau('altP1', 2, { fremdNr: '4.2' }),
+      bau('altP2', 2, { fremdNr: '4.3' }),
+      bau('eigen', 1),
+    ]
+    const raus = fremdAnhaengen(vorher, 'alt', paket())
+    pruefe('Reihe entsteht über dem Einzelstück',
+           raus.map(i => `${i.no}:${i.id}`).join(' ')
+             === '1:R 1.1:alt 1.1.1:altP1 1.1.2:altP2 1.2:A 1.2.1:N1 1.2.2:N2 2:eigen',
+           raus.map(i => `${i.no}:${i.id}`).join(' '))
+    pruefe('das Einzelstück bleibt eine Ausgabe',
+           fremdRolle(raus.find(i => i.id === 'alt')) === 'ausgabe')
+    pruefe('alte Punkte behalten ihre fremde Nummer',
+           raus.find(i => i.id === 'altP1').fremdNr === '4.2')
+    pruefe('Kontext trägt danach durch',
+           fremdKontext(raus, 2).reihe?.id === 'R' && fremdKontext(raus, 2).ausgabe?.id === 'alt')
+
+    // Ausgeblendet bleibt ausgeblendet
+    const warAus = vorher.map(i => i.id === 'alt'
+      ? { ...i, fremd: { ...i.fremd, ausgeblendet: true } } : i)
+    const rausAus = fremdAnhaengen(warAus, 'alt', paket())
+    pruefe('ausgeblendetes Einzelstück bleibt ausgeblendet',
+           rausAus[0].fremd.ausgeblendet === true && fremdAusgeblendet(rausAus, 2) === true)
+
+    // Ebene 3 fällt beim Einrücken nicht aus der Gliederung
+    const mitTief = [
+      bau('alt', 1, { fremd: { bezeichnung: 'TGA' } }),
+      bau('tiefP', 2, { fremdNr: '4.2' }),
+      bau('tiefKind', 3),
+    ]
+    const rausTief = fremdAnhaengen(mitTief, 'alt', paket())
+    pruefe('nichts geht über Ebene 3 hinaus',
+           rausTief.every(i => (i.level ?? 1) <= 3),
+           JSON.stringify(rausTief.map(i => i.level)))
+  }
+
+  // Unbekanntes Ziel: lieber eine neue Reihe als nichts
+  {
+    const raus = fremdAnhaengen([bau('eigen', 1)], 'gibtsnicht', paket())
+    pruefe('unbekanntes Ziel wird neue Reihe',
+           raus.map(i => i.id).join(',') === 'eigen,R,A,N1,N2',
+           raus.map(i => i.id).join(','))
+  }
+
+  // Nummerierung (lag bis Dezember 2026 in ProtocolItems)
+  {
+    const raus = renumberItems([
+      { level: 1 }, { level: 2 }, { level: 3 }, { level: 3 }, { level: 2 }, { level: 1 },
+    ])
+    pruefe('renumberItems nummeriert wie bisher',
+           raus.map(i => i.no).join(' ') === '1 1.1 1.1.1 1.1.2 1.2 2',
+           raus.map(i => i.no).join(' '))
+  }
+}
+
+// ── Name der Reihe ─────────────────────────────────────────────
+console.log('\nName der Reihe')
+{
+  const f = fremdReiheTitel
+  pruefe('Nummer am Ende faellt weg', f('Protokoll der TGA-Besprechung Nr. 12') === 'Protokoll der TGA-Besprechung', f('Protokoll der TGA-Besprechung Nr. 12'))
+  pruefe('auch ohne Punkt', f('TGA-Besprechung Nr 7') === 'TGA-Besprechung', f('TGA-Besprechung Nr 7'))
+  pruefe('auch ausgeschrieben', f('Jour fixe Nummer 3') === 'Jour fixe', f('Jour fixe Nummer 3'))
+  pruefe('mit Trennzeichen', f('Planungsrunde \u00b7 Nr. 4') === 'Planungsrunde', f('Planungsrunde \u00b7 Nr. 4'))
+  pruefe('ohne Nummer bleibt alles stehen', f('TGA-Besprechung') === 'TGA-Besprechung')
+  pruefe('Nummer mitten im Namen bleibt', f('Besprechung Nr. 12 zur Fassade') === 'Besprechung Nr. 12 zur Fassade',
+         f('Besprechung Nr. 12 zur Fassade'))
+  pruefe('nur eine Nummer ergibt keinen leeren Namen', f('Nr. 12') === 'Nr. 12', f('Nr. 12'))
+  pruefe('leer bleibt leer', f('') === '' && f(null) === '')
 }
 
 console.log(fehler ? `\n${fehler} Fehler\n` : '\nAlles in Ordnung\n')

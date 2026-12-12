@@ -3,7 +3,7 @@ import {
   Document, Footer, ImageRun, Packer, PageBreak, PageNumber,
   Paragraph, Table, TableCell, TableRow, TextRun, VerticalAlign, WidthType,
 } from 'docx'
-import { buildProtocolNo, formatDate, punktLabel, massnahmenZuPunkt } from './utils'
+import { buildProtocolNo, formatDate, punktLabel, massnahmenZuPunkt, sichtbareItems } from './utils'
 import brand from './brand'
 
 // ── HTML helpers ──────────────────────────────────────────────────────────────
@@ -323,7 +323,8 @@ function buildCoverPage(protocol, protocolNo, logoImage, clientImage) {
 }
 
 async function buildContent(protocol, protocolNo) {
-  const items    = protocol.agendaItems ?? []
+  // Ausgeblendete Fremdprotokolle bleiben draußen – wie im PDF und im Ausdruck.
+  const items    = sichtbareItems(protocol.agendaItems ?? [])
   const actions  = protocol.actionItems ?? []
 
   const out = []
@@ -454,7 +455,7 @@ export async function exportDocx(protocol, chainNo = null, logoDataUrl = null, r
   // Pre-process image attachments on protocol items
   const attachmentPages = []
   const VALID_IMG = ['png', 'jpg', 'gif', 'bmp']
-  for (const item of (protocol.agendaItems ?? []).filter(it => it.attachment)) {
+  for (const item of sichtbareItems(protocol.agendaItems ?? []).filter(it => it.attachment)) {
     const att = item.attachment
     if (!att.mimeType?.startsWith('image/')) {
       // Non-image: reference line only

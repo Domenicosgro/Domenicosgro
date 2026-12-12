@@ -564,8 +564,12 @@ async function main() {
   await ruf('/api/protocols', { methode: 'POST', token: chefTok, koerper: {
     id: 'pr-selten', projectId: 'p-offen', projectName: 'Halle Nord',
     meetingType: 'Baubesprechung', date: '2026-10-02',
-    agendaItems: [{ no: '4.2', topic: 'Sprinklerzentrale',
-      discussion: 'Die Sprinklerzentrale muss in den Technikraum verlegt werden.',
+    // Das Suchwort muss im ganzen Abbild EINMAL vorkommen - auch nicht im
+    // Handbuch. „Sprinklerzentrale“ stand hier bis Dezember 2026 und steht
+    // seit e42f028 auch im Handbuch als Beispiel; die Prüfung maß danach
+    // nicht mehr, was sie messen wollte.
+    agendaItems: [{ no: '4.2', topic: 'Löschwasserbehälter',
+      discussion: 'Der Löschwasserbehälter muss in den Technikraum verlegt werden.',
       result: 'Verlegung in Raum 0.14 beschlossen.', status: 'offen' }] } })
 
   const gruss = await fragen(annaChat, 'Hallo Test!', annaTok)
@@ -596,7 +600,7 @@ async function main() {
          && !(allerwelt.quellen?.begriffe || []).includes('protokoll'),
          '(waren ' + JSON.stringify(allerwelt.quellen?.begriffe) + ')')
 
-  const selten = await fragen(annaChat, 'Wo soll die Sprinklerzentrale hin?', annaTok)
+  const selten = await fragen(annaChat, 'Wo soll der Löschwasserbehälter hin?', annaTok)
   const sq = selten.quellen?.quellen || []
   pruefe('ein seltenes Wort findet genau seine Stelle',
          sq.length >= 1 && sq.length <= 3, '(waren: ' + JSON.stringify(sq) + ')')

@@ -1326,9 +1326,29 @@ Aufgaben-E-Mail.
 `FremdprotokollModal.jsx`. Prüfung: `npm run pruefe:fremdprotokoll`.
 
 Das Protokoll eines anderen Büros wird als **Fremdabschnitt** ins laufende
-Protokoll gehängt: ein Hauptpunkt als Behälter, die fremden Punkte als
-Unterpunkte darunter. Damit greift alles Vorhandene: ein- und ausklappen,
+Protokoll gehängt. Damit greift alles Vorhandene: ein- und ausklappen,
 verschieben, den ganzen Abschnitt in einem Zug löschen.
+
+**Zwei Behälter-Ebenen, weil ein fremdes Protokoll selten ein Einzelstück ist**
+(`fremdAnhaengen`, `fremdKontext`, `fremdZiele` in `src/utils.js`):
+
+    2      fremd.rolle 'reihe'     TGA-Besprechung
+    2.1      fremd.rolle 'ausgabe' Nr. 12 vom 02.12.2026
+    2.1.1      fremdNr '4.2'       Lüftungszentrale
+    2.2      fremd.rolle 'ausgabe' Nr. 13 vom 09.12.2026
+
+Die **Reihe** heißt ohne Nummer (`fremdReiheTitel` streicht ein „Nr. 12" am
+Ende der Bezeichnung) — sonst hieße sie für immer nach ihrer ersten Ausgabe.
+Drei Ebenen sind das Maximum von `renumberItems`; das trägt, weil die
+Gliederung des fremden Protokolls in `fremdNr` steckt und nicht in der eigenen
+Einrückung.
+
+Fehlt `fremd.rolle`, ist es eine **Ausgabe** — so lesen sich die Altdaten aus
+der Zeit vor den Reihen. Hängt man an ein solches Einzelstück eine
+Folgeausgabe, baut `fremdAnhaengen` die Reihe darüber und rückt den Bestand
+eine Ebene ein (Fall 3; über Ebene 3 hinaus wird geklemmt statt verschoben).
+`renumberItems` liegt deshalb seit Dezember 2026 in `utils.js` und nicht mehr
+in `ProtocolItems.jsx`: Das Einhängen muss selbst neu nummerieren.
 
 **Die Regel, die alles andere bestimmt: Nummern und Fristen kommen aus dem
 Dokument, nicht aus dem Modell.** Ein fremdes Protokoll ist die Aussage eines
@@ -1353,8 +1373,9 @@ Deshalb:
 an; das Fenster sagt das dann sofort, statt eine leere oder erfundene Liste zu
 liefern. Texterkennung gibt es nicht.
 
-**Kennzeichnung, und zwar bis in den Ausdruck.** Der Behälter trägt
-`fremd: { bezeichnung, nummer, datum, verfasser, eingebundenAm }` und im Text
+**Kennzeichnung, und zwar bis in den Ausdruck.** Die Behälter tragen
+`fremd: { rolle, bezeichnung, nummer, datum, verfasser, eingebundenAm,
+ausgeblendet }` und im Text
 den Satz „Wiedergabe des Protokolls eines Dritten, keine Übernahme in die
 eigene Verantwortung". Die Punkte tragen `fremdNr`, ihre Nummer im fremden
 Protokoll. Beides ist grau hinterlegt und wird **mitgedruckt**: Ein fremdes
@@ -1366,6 +1387,24 @@ Nummer weg, die man im Gespräch mit dem anderen Büro braucht.
 
 Word-Dateien kann das Tool nicht lesen (an Bord ist nur ein Word-Schreiber);
 das Fenster sagt es und bietet das Einfügen an.
+
+**Von Hand kennzeichnen.** Nicht jedes fremde Protokoll kommt als Datei;
+manches wird abgetippt oder aus einer Mail eingefügt. `alsFremdKennzeichnen`
+in `ProtocolItems.jsx` setzt `fremd` an einem vorhandenen Punkt, derselbe Knopf
+nimmt es zurück. Angeboten wird es nur an Punkten, die nicht schon in einem
+fremden Abschnitt stehen.
+
+**Ausblenden heißt: nicht mitdrucken.** `fremd.ausgeblendet` am obersten
+Behälter; `fremdAusgeblendet` und `sichtbareItems` (`src/utils.js`) filtern
+PDF (`protocolPdf.js`), Word (`exportDocx.js`), Gesamtprotokoll und — über
+`no-print` an der Zeile — den Ausdruck. Am Bildschirm bleibt der Abschnitt
+erreichbar: Man muss darin arbeiten können, auch wenn er nicht in den Umlauf
+geht.
+
+Die Nummern der übrigen Punkte bleiben dabei stehen, im Ausdruck entsteht also
+eine Lücke. Das ist die richtige Seite des Tauschs: Eine Maßnahme, die auf
+„Pkt. 2.1" verweist, und der Punkt im Folgeprotokoll müssen dieselbe Nummer
+behalten; eine Nummerierung nur für den Druck wäre eine zweite Wahrheit.
 
 **Einzelne Punkte übernehmen.** An jedem fremden Punkt stehen „als Punkt" und
 „als Maßnahme" (`fremdUebernehmen` in `ProtocolItems.jsx`). Von einem fremden
@@ -1379,8 +1418,8 @@ lesen können, woher sie stammt. Aus demselben Grund bekommt die übernommene
 Maßnahme **keine** `protocolItemId` auf den fremden Punkt: Sie würde beim
 Löschen des Abschnitts mitverschwinden.
 
-Die Herkunft kommt aus dem **Titel des Behälters**, nicht aus seinen
-Einzelteilen. Der Titel wurde beim Einhängen zusammengesetzt und ist seitdem
+Die Herkunft kommt aus den **Titeln der Behälter** (Reihe und Ausgabe, mit
+Komma verbunden), nicht aus ihren Einzelteilen. Der Titel wurde beim Einhängen zusammengesetzt und ist seitdem
 womöglich korrigiert worden; ihn neu zu bauen hieße, eine zweite Wahrheit zu
 führen, und stand beim ersten Versuch prompt als „Nr. 12 Nr. 12" da.
 
@@ -1636,6 +1675,7 @@ Was bei Ausfall von Rechner oder NAS zu tun ist, steht in
 - **Sprung zum neuen Protokollpunkt** → `focus()` scrollt selbst und überstimmte `scrollIntoView`; jetzt `focus({ preventScroll: true })` zuerst. `behavior: 'smooth'` entfällt (wird bei „Bewegung reduzieren" unterdrückt), stattdessen `'auto'`.
 - **Ein blosses „nochmal" holte eine Fundstelle** (`kontext.js`, 27.11.2026) → `noch`, `mal` und `wieder` standen einzeln in den Füllwörtern, zusammengeschrieben fehlte es. Solange „nochmal" überall stand, fing die Häufigkeitsregel es ab; als im Handbuch genau **ein** „nochmaliges" stand, wurde daraus ein seltenes – also schwer wiegendes – Suchwort. **Seltenheit misst Trennschärfe nur bei Wörtern, die überhaupt etwas bedeuten.** Jetzt in `FUELLWOERTER`: `nochmal`, `nochmals`, `erneut`.
 - **`pruefung-assistent.js` brach im Neuigkeiten-Teil ab** (27.11.2026) → `offenFuer` zeigt nichts, was vor der eigenen Anmeldung liegt. Anna und Bert wurden im Lauf frisch angelegt, also sahen sie ab dem Tag keine Neuigkeit mehr, an dem der jüngste Eintrag in `neuigkeiten.md` älter war als heute – der Lauf scheiterte an einem Kalenderblatt, nicht an einem Fehler. Die Prüfung datiert beide jetzt direkt in der Prüf-Datenbank zurück (`created_at = 2020-01-01`). Über die Schnittstelle geht das nicht, und das soll so bleiben.
+- **Ein Beispielwort im Handbuch kippte eine Prüfung** (`pruefung-assistent.js`, 12.12.2026) → Die Prüfung „ein seltenes Wort findet genau seine Stelle" suchte nach `Sprinklerzentrale`. Seit `e42f028` steht genau dieses Wort als Beispiel im Handbuch, der Assistent fand es dort zu Recht mit – und die Prüfung maß nicht mehr, was sie messen wollte. **Ein Suchwort in einer Prüfung muss im ganzen Abbild einmal vorkommen, das Handbuch eingeschlossen.** Die Prüfung nimmt jetzt `Löschwasserbehälter`.
 
 ### Getroffene Entscheidungen
 - **Protokoll vs. Agenda:** Protokoll übernimmt **alle** offenen Punkte des Vorgängers inkl. Inhalten; die **Agenda zeigt nur Hauptpunkte** als Abschnitte (Unterpunkt nur, wenn ihm ein Agendapunkt zugeordnet ist). Das „Zuordnen zu"-Dropdown listet **alle** Ebenen.

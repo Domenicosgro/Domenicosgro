@@ -9,7 +9,8 @@ import ProtocolEmailModal from './ProtocolEmailModal'
 import ProtocolItems    from './ProtocolItems'
 import ActionItems      from './ActionItems'
 import NotesSection     from './NotesSection'
-import { formatDate, buildProtocolNo, getChainNo, uid, emptyAgendaItem, emptyActionItem, distributionFor, emptyContact, isMirrorAction, infoItemsForProject } from '../utils'
+import { formatDate, buildProtocolNo, getChainNo, uid, emptyAgendaItem, emptyActionItem, distributionFor, emptyContact, isMirrorAction, infoItemsForProject,
+         fremdAnhaengen, fremdZiele, fremdReiheTitel, FREMD_REIHE, FREMD_AUSGABE } from '../utils'
 import { exportDocx } from '../exportDocx'
 import { attachmentStore } from '../attachmentStore'
 import GesamtprotokollModal from './GesamtprotokollModal'
@@ -391,56 +392,71 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
 
   // ── Fremdes Protokoll einhaengen ──────────────────────────────────────────
   //
-  // Es entsteht EIN Hauptpunkt als Behaelter, die fremden Punkte haengen als
-  // Unterpunkte darunter. Damit greift alles, was es schon gibt: Ein- und
-  // Ausklappen, Verschieben, Loeschen des ganzen Abschnitts in einem Zug.
+  // Ein fremdes Protokoll ist selten ein Einzelstueck: Die TGA-Besprechung
+  // tagt alle zwei Wochen, beim naechsten Mal kommt Nr. 13. Deshalb entsteht
+  // eine REIHE als Behaelter, darunter je AUSGABE ein Unterpunkt, und darunter
+  // die Punkte:
+  //
+  //   3    [Fremdprotokoll]  TGA-Besprechung
+  //   3.1    [Ausgabe]  Nr. 12 vom 02.12.2026
+  //   3.1.1    [4.2]  Lueftungszentrale
+  //
+  // Damit greift alles, was es schon gibt: Ein- und Ausklappen, Verschieben,
+  // Loeschen des ganzen Abschnitts in einem Zug - und Folgeausgaben kommen an
+  // dieselbe Stelle statt als vierter Hauptpunkt irgendwo im Protokoll.
   //
   // Die fremde Nummer steht in `fremdNr`, nicht in `no`: `renumberItems`
   // schreibt alle Nummern neu, sobald irgendwo geloescht wird, und dann waere
   // gerade die Nummer weg, die man im Gespraech mit dem anderen Buero braucht.
-  const fremdprotokollEinhaengen = ({ kopf, punkte }) => {
+  const fremdprotokollEinhaengen = ({ kopf, punkte, zielId = null }) => {
     const items = protocol.agendaItems ?? []
-    const nr = items.filter(it => (it.level ?? 1) === 1)
-                    .reduce((m, it) => Math.max(m, parseInt(it.no) || 0), 0) + 1
+    const heute = new Date().toISOString().slice(0, 10)
+    const tag   = protocol.date ? { createdAt: `${protocol.date}T12:00:00.000Z` } : {}
 
     // Die Bezeichnung kommt aus dem Kopf des fremden Protokolls und enthaelt
-    // die Nummer oft schon ("Protokoll der TGA-Besprechung Nr. 12"). Dann
-    // nicht noch einmal anhaengen, sonst steht "Nr. 12 Nr. 12" da.
+    // die Nummer oft schon ("Protokoll der TGA-Besprechung Nr. 12"). Die REIHE
+    // traegt sie ohne Nummer - die steht an der Ausgabe. Sonst hiesse die
+    // Reihe fuer immer nach ihrer ersten Ausgabe.
     const bezeichnung = (kopf.bezeichnung || '').trim() || 'Fremdes Protokoll'
-    const nummerDrin  = kopf.nummer
-      && new RegExp(`(?:nr\\.?|nummer)\\s*${kopf.nummer}\\b`, 'i').test(bezeichnung)
-    const titel = [
-      bezeichnung,
-      kopf.nummer && !nummerDrin ? `Nr. ${kopf.nummer}` : null,
+    const reiheTitel  = fremdReiheTitel(bezeichnung)
+
+    const ausgabeTitel = [
+      kopf.nummer ? `Nr. ${kopf.nummer}` : null,
       kopf.datum  ? `vom ${formatDate(kopf.datum)}` : null,
-    ].filter(Boolean).join(' ')
+    ].filter(Boolean).join(' ') || 'Ausgabe ohne Nummer und Datum'
 
-    const herkunft = [
-      kopf.verfasser ? `Verfasser: ${escHtml(kopf.verfasser)}` : null,
-      `eingebunden am ${formatDate(new Date().toISOString().slice(0, 10))}`,
-    ].filter(Boolean).join(' · ')
-
-    const behaelter = {
+    const reihe = {
       ...emptyAgendaItem(1),
-      no:    String(nr),
-      topic: titel,
+      topic: reiheTitel,
       // Der Satz steht so auch im Ausdruck. Er ist der Grund fuer die ganze
       // Kennzeichnung: Wiedergabe, nicht eigene Feststellung.
       discussion: `<p><em>Wiedergabe des Protokolls eines Dritten, keine Übernahme in die eigene `
-                + `Verantwortung.</em><br>${herkunft}</p>`,
+                + `Verantwortung.</em></p>`,
+      fremd: { rolle: FREMD_REIHE, bezeichnung: reiheTitel, ausgeblendet: false },
+      ...tag,
+    }
+
+    const ausgabe = {
+      ...emptyAgendaItem(2),
+      topic: ausgabeTitel,
+      discussion: `<p>${[
+        kopf.verfasser ? `Verfasser: ${escHtml(kopf.verfasser)}` : null,
+        `eingebunden am ${formatDate(heute)}`,
+      ].filter(Boolean).join(' · ')}</p>`,
       fremd: {
-        bezeichnung:   kopf.bezeichnung || '',
+        rolle:         FREMD_AUSGABE,
+        bezeichnung:   bezeichnung,
         nummer:        kopf.nummer || '',
         datum:         kopf.datum || '',
         verfasser:     kopf.verfasser || '',
-        eingebundenAm: new Date().toISOString().slice(0, 10),
+        eingebundenAm: heute,
+        ausgeblendet:  false,
       },
-      ...(protocol.date ? { createdAt: `${protocol.date}T12:00:00.000Z` } : {}),
+      ...tag,
     }
 
-    const kinder = punkte.map((p, i) => ({
-      ...emptyAgendaItem(2),
-      no:      `${nr}.${i + 1}`,
+    const kinder = punkte.map(p => ({
+      ...emptyAgendaItem(3),
       fremdNr: p.nummer || '',
       topic:   p.thema || '',
       discussion: [
@@ -451,10 +467,10 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
                   .filter(Boolean).join(' · ')}</p>`
           : '',
       ].filter(Boolean).join(''),
-      ...(protocol.date ? { createdAt: `${protocol.date}T12:00:00.000Z` } : {}),
+      ...tag,
     }))
 
-    change({ agendaItems: [...items, behaelter, ...kinder] })
+    change({ agendaItems: fremdAnhaengen(items, zielId, { reihe, ausgabe, punkte: kinder }) })
     setShowFremdprotokoll(false)
   }
 
@@ -1333,6 +1349,7 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
       {showFremdprotokoll && (
         <FremdprotokollModal
           projektId={protocol.projectId}
+          ziele={fremdZiele(protocol.agendaItems ?? [])}
           onApply={fremdprotokollEinhaengen}
           onClose={() => setShowFremdprotokoll(false)}
         />
