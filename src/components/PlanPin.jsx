@@ -26,7 +26,14 @@ export default function PlanPin({
   // Die Baustellen-Oberfläche holt die Planbilder über ihre eigene Fassade.
   bildUrl = null,
 }) {
-  const nutzbar = useMemo(() => (plaene || []).filter(p => p.hasFile), [plaene])
+  // Ein abgeloester Planstand wird fuer NEUE Pins nicht mehr angeboten - aber
+  // er bleibt waehlbar, solange dieser Mangel auf ihm sitzt. Ihn wegzufiltern
+  // hiesse, einen vorhandenen Pin nicht mehr anzeigen zu koennen, und genau
+  // darauf beruht die Beweiskraft: Der Pin bleibt auf dem Blatt, auf dem er
+  // gesetzt wurde.
+  const nutzbar = useMemo(
+    () => (plaene || []).filter(p => p.hasFile && (!p.abgeloestVon || p.id === wert?.planId)),
+    [plaene, wert?.planId])
   const [planId, setPlanId] = useState(wert?.planId || nutzbar[0]?.id || '')
   const [seite,  setSeite]  = useState(wert?.planSeite || 1)
   const [zoom,   setZoom]   = useState(1)
@@ -36,6 +43,7 @@ export default function PlanPin({
   const bildRef = useRef(null)
 
   const plan = useMemo(() => nutzbar.find(p => p.id === planId) || null, [nutzbar, planId])
+  const alterStand = !!plan?.abgeloestVon
 
   // Plan gewechselt: auf Seite 1 und in die Übersicht
   useEffect(() => {
@@ -91,7 +99,9 @@ export default function PlanPin({
     <div className="space-y-2">
       <div className="flex items-center gap-2 flex-wrap">
         <select className="select py-2 text-sm min-w-0 flex-1" value={planId} onChange={e => setPlanId(e.target.value)}>
-          {nutzbar.map(p => <option key={p.id} value={p.id}>{p.title}</option>)}
+          {nutzbar.map(p => (
+            <option key={p.id} value={p.id}>{p.title}{p.abgeloestVon ? ' (alter Stand)' : ''}</option>
+          ))}
         </select>
         {seiten > 1 && (
           <select className="select py-2 text-sm w-28" value={seite} onChange={e => setSeite(Number(e.target.value))}>
@@ -101,6 +111,13 @@ export default function PlanPin({
           </select>
         )}
       </div>
+
+      {alterStand && (
+        <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-2 py-1.5">
+          Alter Planstand. Dieser Mangel bleibt bewusst auf dem Blatt, auf dem er
+          gesetzt wurde – neue Mängel gehören auf den aktuellen Stand.
+        </p>
+      )}
 
       {!bereit ? (
         <div className="card p-3 text-xs text-amber-800 bg-amber-50 border-amber-200 space-y-2">

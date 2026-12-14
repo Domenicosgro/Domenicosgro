@@ -1,7 +1,9 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react'
-import { Plus, X, FileText, Image as ImageIcon, Trash2, Pencil, Upload, Loader, AlertCircle, Map } from 'lucide-react'
+import { Plus, X, FileText, Image as ImageIcon, Trash2, Pencil, Upload, Loader, AlertCircle, Map,
+         HardDrive, RefreshCw } from 'lucide-react'
 import { formatDate } from '../utils'
 import { vorschauErzeugen } from '../planVorschau'
+import PlanAusAblage from './PlanAusAblage'
 
 const PLAN_TYPES = [
   { value: 'grundriss', label: 'Grundriss' },
@@ -143,6 +145,10 @@ export default function BimPlansPanel({ project, token, canEdit, onOpenPlan, onC
   const [error,    setError]    = useState(null)
   const [creating, setCreating] = useState(false)
   const [editing,  setEditing]  = useState(null)
+  const [ablage,   setAblage]   = useState(false)   // Fenster „Plan aus der Projektablage"
+  // planId -> 'gleich' | 'neuer' | 'geaendert' | 'fehlt' | 'unbekannt'
+  const [staende,  setStaende]  = useState({})
+  const [zieht,    setZieht]    = useState(null)    // planId, dessen Stand gerade geholt wird
 
   const authHeaders = token ? { Authorization: `Bearer ${token}` } : {}
 
@@ -158,6 +164,46 @@ export default function BimPlansPanel({ project, token, canEdit, onOpenPlan, onC
   }, [project.id, token])
 
   useEffect(() => { fetchPlans() }, [fetchPlans])
+
+  // Steht in der Ablage noch dieselbe Datei? Nur fuer Plaene, die von dort
+  // stammen, und nacheinander: Die NAS ist keine Datenbank.
+  useEffect(() => {
+    let abgebrochen = false
+    ;(async () => {
+      for (const plan of plans.filter(p => p.herkunft?.pfad && !p.abgeloestVon)) {
+        if (abgebrochen) return
+        try {
+          const res = await fetch(`/api/projects/${project.id}/plans/${plan.id}/ablage-stand`, { headers: authHeaders })
+          if (!res.ok) continue
+          const d = await res.json()
+          if (!abgebrochen) setStaende(prev => ({ ...prev, [plan.id]: d.stand }))
+        } catch { /* NAS nicht erreichbar: dann eben kein Hinweis */ }
+      }
+    })()
+    return () => { abgebrochen = true }
+  }, [plans, project.id, token])
+
+  // Neuen Planstand uebernehmen: Es entsteht ein NEUER Plan, der alte behaelt
+  // seine Maengel. Danach die Seiten des neuen Standes aufbereiten, sonst
+  // laesst sich darauf nichts verorten.
+  const standHolen = async (plan) => {
+    setZieht(plan.id); setError(null)
+    try {
+      const res = await fetch(`/api/projects/${project.id}/plans/${plan.id}/ablage-stand`, {
+        method: 'POST', headers: authHeaders,
+      })
+      const neu = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(neu.error || `Fehler ${res.status}`)
+      if ((neu.mimeType || '').includes('pdf')) {
+        try { await vorschauErzeugen(project.id, neu, null, { token }) }
+        catch (e) { console.warn('Vorschau fehlgeschlagen:', e) }
+      }
+      setStaende(prev => ({ ...prev, [plan.id]: 'gleich' }))
+      fetchPlans()
+    } catch (e) {
+      setError(`Neuer Planstand fehlgeschlagen: ${e.message}`)
+    } finally { setZieht(null) }
+  }
 
   const handleDelete = async (plan) => {
     if (!window.confirm(`Plan „${plan.title}" wirklich löschen?`)) return
@@ -188,6 +234,13 @@ export default function BimPlansPanel({ project, token, canEdit, onOpenPlan, onC
               onClick={() => { setCreating(true); setEditing(null) }}
               className="flex items-center gap-1 text-xs px-2 py-1 bg-brand-700/60 hover:bg-brand-700 text-brand-200 border border-brand-600 transition-colors"
             ><Plus size={11} /> Neu</button>
+          )}
+          {canEdit && (
+            <button
+              onClick={() => { setAblage(true); setCreating(false); setEditing(null) }}
+              title="Plan aus dem Projektordner auf der NAS holen"
+              className="flex items-center gap-1 text-xs px-2 py-1 bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-600 transition-colors"
+            ><HardDrive size={11} /> Ablage</button>
           )}
           {onClose && (
             <button onClick={onClose} className="text-gray-500 hover:text-white transition-colors" title="Schließen"><X size={14} /></button>
@@ -240,6 +293,17 @@ export default function BimPlansPanel({ project, token, canEdit, onOpenPlan, onC
                           {plan.hasFile ? `${plan.filename} · ${formatBytes(plan.size)}` : 'Keine Datei'}
                         </span>
                         {plan.description && <span className="block text-[10px] text-gray-600 truncate mt-0.5">{plan.description}</span>}
+                        {plan.herkunft?.pfad && (
+                          <span className="block text-[10px] text-gray-600 truncate mt-0.5"
+                                title={`Aus der Projektablage: ${plan.herkunft.pfad}`}>
+                            aus der Projektablage · geholt {formatDate((plan.herkunft.geholtAm || '').slice(0, 10))}
+                          </span>
+                        )}
+                        {plan.abgeloestVon && (
+                          <span className="inline-block mt-1 text-[9px] px-1 py-0.5 bg-gray-700 text-gray-300 uppercase tracking-wide">
+                            Alter Stand
+                          </span>
+                        )}
                       </span>
                     </button>
                     {canEdit && (
@@ -251,6 +315,30 @@ export default function BimPlansPanel({ project, token, canEdit, onOpenPlan, onC
                       </div>
                     )}
                   </div>
+                  {/* In der Ablage liegt inzwischen etwas anderes. Der Plan wird
+                      NICHT ersetzt - das Angebot legt einen neuen Stand an. */}
+                  {canEdit && ['neuer', 'geaendert'].includes(staende[plan.id]) && (
+                    <div className="px-3 pb-2 -mt-1">
+                      <div className="flex items-center gap-1.5 text-[10px] text-amber-300 bg-amber-900/20 border border-amber-800/60 px-2 py-1.5">
+                        <AlertCircle size={10} className="flex-shrink-0" />
+                        <span className="flex-1">
+                          In der Ablage liegt {staende[plan.id] === 'neuer' ? 'ein neuerer Stand' : 'eine andere Fassung'}
+                        </span>
+                        <button onClick={() => standHolen(plan)} disabled={zieht === plan.id}
+                          title="Neuen Planstand als eigenen Plan anlegen – die Mängel bleiben auf dem alten Blatt"
+                          className="flex items-center gap-1 px-1.5 py-0.5 border border-amber-700 text-amber-200 hover:bg-amber-900/40 transition-colors disabled:opacity-40">
+                          {zieht === plan.id
+                            ? <><Loader size={9} className="animate-spin" /> holt…</>
+                            : <><RefreshCw size={9} /> übernehmen</>}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                  {staende[plan.id] === 'fehlt' && (
+                    <p className="px-3 pb-2 -mt-1 text-[10px] text-gray-500">
+                      In der Ablage nicht mehr gefunden (verschoben oder umbenannt).
+                    </p>
+                  )}
                 </div>
               )
             ))}
@@ -261,6 +349,12 @@ export default function BimPlansPanel({ project, token, canEdit, onOpenPlan, onC
       {creating && !editing && (
         <PlanForm projectId={project.id} token={token}
           onSaved={() => { setCreating(false); fetchPlans() }} onCancel={() => setCreating(false)} />
+      )}
+
+      {ablage && (
+        <PlanAusAblage projectId={project.id} token={token}
+          onFertig={() => { setAblage(false); fetchPlans() }}
+          onClose={() => setAblage(false)} />
       )}
     </div>
   )

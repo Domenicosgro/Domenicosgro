@@ -174,6 +174,7 @@ Domenicosgro/
 │   ├── planHelfer.js              # reine Plan-Auskünfte (ohne pdfjs – auch fürs Handy)
 │   ├── planVorschau.js            # PDF → PNG im Browser, pdfjs wird nachgeladen
 │   ├── maengelliste.js            # Mängelliste als Dokument (Anlage zur Abnahme)
+│   ├── components/PlanAusAblage.jsx  # Plan aus dem NAS-Projektordner wählen
 │   ├── druckSeiten.js             # Seitenumbruch von Hand: Fußzeile mit Logos und „Seite x von y“
 │   ├── pdfText.js                 # Zeilenumbruch fürs PDF – ohne ihn malt Text über den Nachbarn
 │   ├── fremdProtokollText.js      # aus Koordinaten wieder Zeilen und Spalten (ohne Importe, prüfbar)
@@ -958,6 +959,43 @@ Pin setzen (überall)  →  nur noch das PNG
   erkennen, der Hinweis steht in der Oberfläche.
 - Grenzen, die der Server zieht: der Plan muss zum Projekt gehören, die Stelle
   muss zwischen 0 und 1 liegen, `position: null` löscht die Verortung.
+
+### Pläne aus der Projektablage (`server/planAblage.js`, 14.12.2026)
+
+Der Plan liegt meistens längst im Projektordner auf der NAS. Das Fenster
+`src/components/PlanAusAblage.jsx` blättert darin (über die vorhandene Route
+`/api/projects/:id/files`) und holt ihn ins Tool. Erreichbar aus der
+Planverwaltung (`BimPlansPanel`, Knopf „Ablage") und aus dem
+Mängelmanagement (Knopf „Plan aus Ablage").
+
+- **Kopie, nicht Verweis.** Der Server holt die Datei EINMAL in den
+  Planspeicher. Grund ist der Pin: Er ist ein Anteil der Planfläche, kein
+  Maß. Tauscht jemand in der Ablage den Plan gegen den nächsten Stand mit
+  anderem Zuschnitt, sitzen alle Pins woanders, und niemand merkt es. Bei der
+  Abnahme ist der Pin ein Beweismittel.
+- **Herkunft** (`plan.herkunft`): Pfad, Dateiname, Größe, `mtime`, wann und
+  von wem geholt, dazu die halbe SHA-256. Im Streitfall mehr wert als die
+  Datei.
+- **Standvergleich** über Größe und `mtime`:
+  `gleich | neuer | geaendert | fehlt | unbekannt`. Eine zurückgespielte
+  ältere Fassung ist `geaendert`, nicht `neuer` — sonst steht in der
+  Oberfläche eine Behauptung, die nicht stimmt. Altdaten ohne Maße sind
+  `unbekannt`, nicht `geaendert`.
+- **Neuer Planstand legt einen NEUEN Plan an** (`vorgaengerId`), der alte
+  bekommt `abgeloestVon`/`abgeloestAm` und behält seine Mängel. `PlanPin`
+  bietet abgelöste Pläne für NEUE Pins nicht mehr an, zeigt sie aber weiter,
+  solange der bearbeitete Mangel auf ihnen sitzt — sonst ließe sich ein
+  vorhandener Pin nicht mehr anzeigen.
+- **Pfadprüfung** (`pfadPruefen`) ist die Stelle, an der ein Dateidienst
+  gefährlich wird: Nur unterhalb von `project.fsPath`, kein `..`, kein
+  Backslash, kein Nullbyte, und der Präfix-Trick (`/projekte/1234_Halle2`
+  neben `/projekte/1234_Halle`) wird abgewiesen. Nur PDF und Bild — aus einer
+  DWG lässt sich ohne Zeichenprogramm kein Plan zum Pinnen machen.
+- Eine nicht erreichbare NAS darf die Planliste nicht lahmlegen: Die
+  Standabfrage antwortet dann mit `unbekannt` statt mit einem Fehler.
+- Die Seitenbilder erzeugt wie immer der Browser (`vorschauErzeugen`), direkt
+  nach dem Holen. Schlägt das fehl, ist der Plan trotzdem da.
+- Prüfreihe: `npm run pruefe:planablage`.
 
 ### Mängelliste als Dokument (Anlage zur Abnahme)
 `src/maengelliste.js` + Dialog `ListeDialog` in `MaengelView.jsx`.

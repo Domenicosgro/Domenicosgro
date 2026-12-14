@@ -1,12 +1,13 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { ArrowLeft, Plus, Camera, Trash2, Pencil, X, Loader, AlertCircle, Mail,
-         ArrowRight, MapPin, AlertOctagon, Printer, FileText } from 'lucide-react'
+         ArrowRight, MapPin, AlertOctagon, Printer, FileText, HardDrive } from 'lucide-react'
 import { formatDate, uid } from '../utils'
 import { savePhoto, loadPhotoUrl, removePhoto } from '../photoUtils'
 import PlanPin, { PlanPinAnsicht } from './PlanPin'
 import { vorschauErzeugen } from '../planVorschau'
 import { planBildUrl } from '../planHelfer'
 import { printMaengelliste } from '../maengelliste'
+import PlanAusAblage from './PlanAusAblage'
 import brand from '../brand'
 
 const isServer = typeof window !== 'undefined' && !!window.__SERVER_MODE__
@@ -318,6 +319,7 @@ export default function MaengelView({ project, protocols = [], serverUser, onBac
   const [protoPick, setProtoPick] = useState(null) // defect-id für Protokoll-Auswahl
   const [planZeigen, setPlanZeigen] = useState(null) // defect-id: Planausschnitt offen
   const [listeOffen, setListeOffen] = useState(false) // Dialog „Mängelliste erzeugen"
+  const [ablageOffen, setAblageOffen] = useState(false) // Plan aus der Projektablage holen
   const lsKey = `kp_defects_${project.id}`
 
   const contacts = project.contacts || []
@@ -476,6 +478,12 @@ export default function MaengelView({ project, protocols = [], serverUser, onBac
         </div>
         {!editing && (
           <div className="flex items-center gap-2 no-print">
+            {/* Der Plan für die Verortung liegt meistens längst im Projektordner.
+                Ihn hier holen zu können erspart den Umweg über die Planverwaltung. */}
+            <button className="btn-secondary flex items-center gap-1.5" onClick={() => setAblageOffen(true)}
+                    title="Plan aus dem Projektordner auf der NAS als Grundlage für die Verortung">
+              <HardDrive size={15} /> Plan aus Ablage
+            </button>
             <button className="btn-secondary flex items-center gap-1.5" onClick={() => setListeOffen(true)}
                     title="Mängelliste als Dokument – Anlage zur Abnahme">
               <FileText size={15} /> Mängelliste
@@ -501,6 +509,12 @@ export default function MaengelView({ project, protocols = [], serverUser, onBac
           </button>
         ))}
       </div>
+
+      {ablageOffen && (
+        <PlanAusAblage projectId={project.id} token={token}
+          onFertig={() => { setAblageOffen(false); ladePlaene() }}
+          onClose={() => setAblageOffen(false)} />
+      )}
 
       {listeOffen && (
         <ListeDialog

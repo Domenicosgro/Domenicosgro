@@ -1841,6 +1841,13 @@ planVorschau.registerPlanVorschau(app, {
   resolveToken, apiKey: API_KEY, logEvent, plansDir: PLANS_DIR,
 })
 
+// ── Pläne aus der Projektablage holen (Kopie + Herkunft) ────────────────────
+// Begründung für Kopie statt Verweis: server/planAblage.js
+require('./planAblage').registerPlanAblage(app, {
+  db, fileStation: require('./fileStation'), requireAuth, writeLimiter,
+  getAccessibleProject, logEvent, plansDir: PLANS_DIR, planDisplayName,
+})
+
 // ── Generische projektgebundene CRUD-Routen (Bautagebuch, Mängel) ────────────
 function mountProjectStore(route, store, label) {
   app.get(`/api/projects/:id/${route}`, requireAuth, (req, res) => {

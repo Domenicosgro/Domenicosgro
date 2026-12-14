@@ -19,6 +19,7 @@
     "pruefe:notizpdf": "node scripts/pruefe-notizpdf.mjs",
     "pruefe:punktbezug": "node scripts/pruefe-punktbezug.mjs",
     "pruefe:fremdprotokoll": "node scripts/pruefe-fremdprotokoll.mjs",
+    "pruefe:planablage": "node scripts/pruefe-planablage.js",
     "pruefe:anmeldung": "node scripts/pruefe-anmeldung.js"
   },
   "dependencies": {

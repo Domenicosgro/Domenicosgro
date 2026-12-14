@@ -897,6 +897,35 @@ bei Plänen, die vorher hochgeladen wurden, steht im Mangel die Schaltfläche
 > daneben — das kann das Programm nicht erkennen. Pins nach einem Planwechsel
 > einmal durchsehen.
 
+### Einen Plan aus der Projektablage holen
+
+Der Plan liegt meistens längst im Projektordner auf der NAS. Ihn ein zweites
+Mal hochzuladen ist unnötig: Im Mängelmanagement steht oben **„Plan aus
+Ablage"**, in der Planverwaltung der Knopf **„Ablage"**. Es öffnet sich der
+Projektordner, durchblättern, PDF oder Bild antippen, Titel prüfen,
+**„Plan übernehmen"**. Die Seiten werden gleich aufbereitet, danach lässt sich
+darauf pinnen.
+
+Dateien, aus denen sich kein Plan machen lässt (DWG, Word), stehen blass da und
+sind nicht wählbar.
+
+Der Plan wird **einmal geholt** und bleibt dann so, wie er an diesem Tag war.
+Am Plan steht, woher er kommt und wann er geholt wurde. Das ist Absicht: Ein
+Pin sitzt auf einem Anteil der Planfläche. Käme der Plan live aus der Ablage,
+würden beim nächsten Planstand sämtliche Pins verrutschen, ohne dass es jemand
+merkt — und bei der Abnahme ist der Pin ein Beweismittel.
+
+> **„In der Ablage liegt ein neuer Stand":** Das Programm sieht nach, ob die
+> Datei in der Ablage noch dieselbe ist. Ist sie es nicht, steht in der
+> Planverwaltung ein Hinweis mit dem Knopf **„übernehmen"**. Der legt den
+> neuen Stand als **eigenen Plan** an. Der alte bleibt stehen, mit dem
+> Vermerk „Alter Stand", und **behält seine Mängel**. Neue Mängel gehören auf
+> den aktuellen Stand; beim Verorten wird der alte Stand nicht mehr
+> angeboten.
+
+Damit das geht, braucht das Projekt seinen Projektordner (Dateiablage,
+Feld „Projektordner").
+
 ### Mängel und Maßnahmen hängen zusammen
 
 Ein Mangel lässt sich mit dem Pfeil-Symbol **in ein Protokoll übernehmen**.
