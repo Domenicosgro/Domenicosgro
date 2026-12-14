@@ -302,7 +302,10 @@ app.get('/api/events', (req, res) => {
 // ── Auth endpoints ────────────────────────────────────────────────────────────
 app.post('/api/auth/login', loginLimiter, async (req, res) => {
   try {
-    const { username, password } = req.body
+    // Benutzername wird getrimmt: ein mitkopiertes Leerzeichen ist nie gewollt und
+    // waere sonst nicht zu sehen - weder im Anmeldefeld noch in der Fehlermeldung.
+    const username = typeof req.body.username === 'string' ? req.body.username.trim() : ''
+    const password = req.body.password
     if (!username || !password) return res.status(400).json({ error: 'Benutzername und Passwort erforderlich.' })
 
     // ── Synology-Authentifizierung (wenn SYNOLOGY_URL gesetzt) ────────────────
@@ -327,16 +330,25 @@ app.post('/api/auth/login', loginLimiter, async (req, res) => {
     }
 
     // ── Lokale Authentifizierung (externe Nutzer / Synology-Ausfall) ──────────
-    const user = db.users.get(username)
+    let user = db.users.get(username)
+    if (!user) {
+      // Zweiter Versuch ohne Ruecksicht auf Gross-/Kleinschreibung und Leerzeichen.
+      // Das Passwort muss trotzdem zu genau diesem Konto passen.
+      user = db.users.findLose(username)
+      if (user) logEvent('LOGIN_NAME_ABWEICHUNG', req, `eingabe=${JSON.stringify(username)} konto=${JSON.stringify(user.username)}`)
+    }
     if (!user || !user.password_hash || !(await auth.verifyPassword(password, user.password_hash))) {
       logEvent('AUTH_FAIL', req, `user=${username}`)
       return res.status(401).json({ error: 'Ungültige Anmeldedaten.' })
     }
+    // Ab hier gilt der Name AUS DER DATENBANK, nicht der getippte: die Sitzung wird
+    // spaeter ueber genau diesen Namen aufgeloest.
+    const kontoName = user.username
     const token     = auth.generateToken()
     const expiresAt = new Date(Date.now() + auth.SESSION_HOURS * 60 * 60 * 1000).toISOString()
-    db.sessions.create(token, username, expiresAt)
-    db.users.updateLastLogin(username)
-    logEvent('LOGIN', req, `user=${username}`)
+    db.sessions.create(token, kontoName, expiresAt)
+    db.users.updateLastLogin(kontoName)
+    logEvent('LOGIN', req, `user=${kontoName}`)
     res.json({ token, expiresAt, user: { username: user.username, displayName: user.display_name, role: user.role } })
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
@@ -362,10 +374,14 @@ app.get('/api/auth/users', requireAuth, requireAdmin, (_req, res) => {
 
 app.post('/api/auth/users', requireAuth, requireAdmin, async (req, res) => {
   try {
-    const { username, displayName, password, role = 'user', email = '' } = req.body
+    const { displayName, password, role = 'user', email = '' } = req.body
+    const username = typeof req.body.username === 'string' ? req.body.username.trim() : ''
     if (!username || !password)   return res.status(400).json({ error: 'Benutzername und Passwort erforderlich.' })
+    if (/\s/.test(username))      return res.status(400).json({ error: 'Benutzername darf keine Leerzeichen enthalten.' })
     if (password.length < 8)      return res.status(400).json({ error: 'Passwort muss mindestens 8 Zeichen lang sein.' })
-    if (db.users.get(username))   return res.status(409).json({ error: 'Benutzername bereits vergeben.' })
+    // Auch gegen Schreibvarianten pruefen: "MG" neben "mg" waeren zwei Konten,
+    // die niemand auseinanderhalten kann.
+    if (db.users.existsLose(username)) return res.status(409).json({ error: 'Benutzername bereits vergeben.' })
     const hash = await auth.hashPassword(password)
     db.users.create(username, displayName || username, hash, role, password, email)
     logEvent('USER_CREATED', req, `newUser=${username} role=${role}`)

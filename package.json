@@ -18,7 +18,8 @@
     "pruefe:termine": "node scripts/pruefe-termine.js",
     "pruefe:notizpdf": "node scripts/pruefe-notizpdf.mjs",
     "pruefe:punktbezug": "node scripts/pruefe-punktbezug.mjs",
-    "pruefe:fremdprotokoll": "node scripts/pruefe-fremdprotokoll.mjs"
+    "pruefe:fremdprotokoll": "node scripts/pruefe-fremdprotokoll.mjs",
+    "pruefe:anmeldung": "node scripts/pruefe-anmeldung.js"
   },
   "dependencies": {
     "@azure/msal-node": "^5.2.2",

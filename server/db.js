@@ -417,6 +417,17 @@ const _uUpsertSynology = db.prepare(`
 `)
 const _uSetRole = db.prepare('UPDATE users SET role = @role WHERE username = @username')
 
+// Sucht ein Konto auch dann, wenn der Benutzername mit anderer Gross-/Kleinschreibung
+// oder mit umgebenden Leerzeichen eingegeben wurde.
+//
+// Hintergrund: username ist PRIMARY KEY, SQLite vergleicht TEXT bitgenau. Ein beim
+// Anlegen mitkopiertes Leerzeichen ("MG ") macht das Konto damit unerreichbar, ohne
+// dass es jemand sieht - die Anmeldung meldet nur "Ungueltige Anmeldedaten".
+const _uFindLose = db.prepare(`
+  SELECT username, display_name, password_hash, role, settings, password_note, email, source, created_at, last_login
+  FROM users WHERE trim(lower(username)) = trim(lower(?))
+`)
+
 // ── Kontakt-Mirrors (login-freie Benutzer aus "Eigene Organisation"-Kontakten) ──
 const _uInsertMirror = db.prepare(`
   INSERT INTO users (username, display_name, password_hash, role, email, source, contact_key)
@@ -428,6 +439,14 @@ const _uUpdateMirror = db.prepare("UPDATE users SET display_name = @displayName,
 const users = {
   hasAny()                          { return !!_uHasAny.get() },
   get(username)                     { return _uGet.get(username) || null },
+  // Nur bei EINDEUTIGEM Treffer. Gibt es zwei Konten, die sich allein in Gross-/
+  // Kleinschreibung unterscheiden (im Bestand z.B. "sb" und "SB"), wird bewusst
+  // nichts geliefert - sonst landete die Anmeldung auf einem zufaelligen davon.
+  findLose(username) {
+    const treffer = _uFindLose.all(username)
+    return treffer.length === 1 ? treffer[0] : null
+  },
+  existsLose(username)              { return _uFindLose.all(username).length > 0 },
   list()                            { return _uList.all() },
   create(username, displayName, hash, role = 'user', passwordNote = '', email = '') {
     _uInsert.run({ username, displayName, hash, role, passwordNote, email, source: 'local' })
