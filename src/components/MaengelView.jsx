@@ -328,6 +328,9 @@ function DefectForm({ defect, contacts, onSave, onCancel,
           <label className="block text-xs font-medium text-gray-500">Stelle im Plan</label>
           <button className="btn btn-ghost px-2 py-1 text-xs" onClick={() => setPlanOffen(v => !v)}>
             <MapPin size={12} /> {planOffen ? 'zuklappen' : (ort ? 'Pin ändern' : 'Auf Plan verorten')}
+            {!planOffen && !ort && plaene.length > 1 && (
+              <span className="opacity-60"> ({plaene.length} Pläne)</span>
+            )}
           </button>
         </div>
         {!planOffen && ort && (

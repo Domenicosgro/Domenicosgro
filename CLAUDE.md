@@ -970,6 +970,27 @@ Pin setzen (überall)  →  nur noch das PNG
 - Grenzen, die der Server zieht: der Plan muss zum Projekt gehören, die Stelle
   muss zwischen 0 und 1 liegen, `position: null` löscht die Verortung.
 
+### Welcher Plan? Die Wahl sichtbar machen (14.12.2026)
+
+Den Plan konnte man beim Erfassen eines Mangels schon immer wechseln – nur
+war es eine **nackte Liste ohne Beschriftung**, direkt über der Warnung
+„noch nicht aufbereitet". Das liest sich wie Zierat, und dann sucht man es
+nicht, wenn man es braucht. Jetzt: Beschriftung „Plan – 3 zur Wahl",
+daneben „Seite 1 von 2", und am zugeklappten Bereich steht, wie viele Pläne
+es gibt.
+
+`src/planWahl.js` (bewusst außerhalb der Komponente, damit prüfbar) regelt,
+welcher Plan beim Öffnen dran ist:
+1. der des vorhandenen Pins – sonst sähe man ihn nicht, und niemand wüsste,
+   warum der Mangel plötzlich woanders sitzt,
+2. der **zuletzt benutzte** (im Browser gemerkt, je Projekt),
+3. der erste.
+
+Punkt 2 ist der eigentliche Gewinn: Wer zwanzig Mängel im Erdgeschoss
+aufnimmt, soll nicht zwanzig Mal den Plan heraussuchen. Ein inzwischen
+gelöschter gemerkter Plan fällt zurück, statt eine leere Auswahl zu
+hinterlassen.
+
 ### Ein Weg zum Plan: die Ablage (14.12.2026)
 
 Nebeneinander standen „Plan aus Ablage" und „Pläne hochladen" – zwei

@@ -191,6 +191,21 @@ const gleich = (name, ist, soll) =>
       /\.planbild\s*\{[^}]*display:\s*inline-block/.test(hoch))
   }
 
-  console.log(`\n${gruen} gruen, ${rot} rot`)
+    // ── Welcher Plan ist beim Verorten dran? ────────────────────────────────
+  // Die Wahl des Plans ist beim Erfassen eines Mangels der Schritt, der am
+  // haeufigsten passiert. Die Reihenfolge der Vorgaben entscheidet, ob man
+  // zwanzigmal dasselbe heraussuchen muss.
+  const { startPlan } = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'planWahl.js')).href)
+  console.log('\nWelcher Plan ist beim Verorten dran?')
+  const liste = [{ id: 'eg' }, { id: 'og' }, { id: 'schnitt' }]
+  gleich('ohne alles der erste', startPlan(liste, null, null), 'eg')
+  gleich('der zuletzt benutzte gewinnt gegen den ersten', startPlan(liste, null, 'og'), 'og')
+  // Sonst saehe man den vorhandenen Pin nicht - und wuesste nicht, warum.
+  gleich('der Plan des vorhandenen Pins gewinnt gegen alles', startPlan(liste, 'schnitt', 'og'), 'schnitt')
+  gleich('ein geloeschter gemerkter Plan faellt zurueck', startPlan(liste, null, 'weg'), 'eg')
+  gleich('ein Pin auf einem geloeschten Plan faellt zurueck', startPlan(liste, 'weg', 'og'), 'og')
+  gleich('ohne Plaene bleibt es leer', startPlan([], 'eg', 'og'), '')
+
+console.log(`\n${gruen} gruen, ${rot} rot`)
   process.exit(rot ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })

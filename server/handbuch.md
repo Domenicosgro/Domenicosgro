@@ -1029,9 +1029,13 @@ Fassung, meldet sich das Tool am Plan selbst.
 Was nicht in der Ablage liegt (Handskizze, Foto), geht unten links über
 **„Nicht in der Ablage? Vom Rechner hochladen"**.
 
-**Mangel verorten:** Beim Erfassen oder Bearbeiten auf den Plan tippen. Der
-Pin sitzt danach an dieser Stelle – und zwar dauerhaft, auch wenn später ein
-neuer Planstand dazukommt.
+**Mangel verorten:** Beim Erfassen auf **„Auf Plan verorten"** – daneben
+steht, wie viele Pläne zur Wahl stehen. Oben im Bereich wählst du den Plan
+und, bei mehrseitigen Plänen, die Seite; dann auf die Stelle tippen. Der Pin
+sitzt danach dauerhaft dort, auch wenn später ein neuer Planstand dazukommt.
+
+Beim nächsten Mangel ist der **zuletzt benutzte Plan** schon eingestellt –
+wer ein Geschoss abgeht, muss ihn nicht jedes Mal heraussuchen.
 
 **Planausschnitt:** Zu jedem verorteten Mangel erzeugt das Tool einen
 Ausschnitt um den Pin. Er erscheint

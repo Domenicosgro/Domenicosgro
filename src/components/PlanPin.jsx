@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { MapPin, ZoomIn, ZoomOut, Maximize2, X, Loader, AlertCircle, Wand2 } from 'lucide-react'
 import { seiteBereit as seiteDa, planBildUrl } from '../planHelfer'
+// Welcher Plan zuletzt benutzt wurde, steht im Browser: Wer zwanzig Maengel
+// im Erdgeschoss aufnimmt, soll nicht zwanzigmal den Plan heraussuchen.
+import { startPlan, merken, zuletztGemerkt } from '../planWahl'
 
 // ── Einen Punkt auf dem Plan setzen ──────────────────────────────────────────
 //
@@ -34,7 +37,7 @@ export default function PlanPin({
   const nutzbar = useMemo(
     () => (plaene || []).filter(p => p.hasFile && (!p.abgeloestVon || p.id === wert?.planId)),
     [plaene, wert?.planId])
-  const [planId, setPlanId] = useState(wert?.planId || nutzbar[0]?.id || '')
+  const [planId, setPlanId] = useState(() => startPlan(nutzbar, wert?.planId, zuletztGemerkt(projectId)))
   const [seite,  setSeite]  = useState(wert?.planSeite || 1)
   const [zoom,   setZoom]   = useState(1)
   const [laedt,  setLaedt]  = useState(false)
@@ -43,6 +46,7 @@ export default function PlanPin({
   const bildRef = useRef(null)
 
   const plan = useMemo(() => nutzbar.find(p => p.id === planId) || null, [nutzbar, planId])
+  const planWaehlen = (id) => { setPlanId(id); merken(projectId, id) }
   const alterStand = !!plan?.abgeloestVon
 
   // Plan gewechselt: auf Seite 1 und in die Übersicht
@@ -85,8 +89,8 @@ export default function PlanPin({
     return (
       <div className="card p-3 text-xs text-gray-500 flex items-start gap-2">
         <AlertCircle size={14} className="flex-shrink-0 mt-0.5" />
-        Für dieses Projekt ist kein Plan mit Datei hinterlegt. Pläne werden im Büro über die
-        BIM-/Plan-Ansicht hochgeladen.
+        Für dieses Projekt ist noch kein Plan hinterlegt. Im Büro holt sie
+        „Pläne wählen“ aus dem Projektordner.
       </div>
     )
   }
@@ -97,18 +101,31 @@ export default function PlanPin({
 
   return (
     <div className="space-y-2">
-      <div className="flex items-center gap-2 flex-wrap">
-        <select className="select py-2 text-sm min-w-0 flex-1" value={planId} onChange={e => setPlanId(e.target.value)}>
-          {nutzbar.map(p => (
-            <option key={p.id} value={p.id}>{p.title}{p.abgeloestVon ? ' (alter Stand)' : ''}</option>
-          ))}
-        </select>
-        {seiten > 1 && (
-          <select className="select py-2 text-sm w-28" value={seite} onChange={e => setSeite(Number(e.target.value))}>
-            {Array.from({ length: seiten }, (_, i) => i + 1).map(n => (
-              <option key={n} value={n}>Seite {n}</option>
+      {/* Die Wahl des Plans muss als Wahl zu sehen sein. Eine nackte Liste
+          ueber einer Warnung liest sich wie Zierat, und dann sucht man sie
+          nicht, wenn man sie braucht. */}
+      <div className="flex items-end gap-2 flex-wrap">
+        <div className="flex-1 min-w-0">
+          <label className="block text-[11px] font-medium text-gray-500 mb-0.5">
+            Plan{nutzbar.length > 1 ? ` – ${nutzbar.length} zur Wahl` : ''}
+          </label>
+          <select className="select py-2 text-sm w-full" value={planId}
+                  onChange={e => planWaehlen(e.target.value)}>
+            {nutzbar.map(p => (
+              <option key={p.id} value={p.id}>{p.title}{p.abgeloestVon ? ' (alter Stand)' : ''}</option>
             ))}
           </select>
+        </div>
+        {seiten > 1 && (
+          <div className="w-32">
+            <label className="block text-[11px] font-medium text-gray-500 mb-0.5">Seite</label>
+            <select className="select py-2 text-sm w-full" value={seite}
+                    onChange={e => setSeite(Number(e.target.value))}>
+              {Array.from({ length: seiten }, (_, i) => i + 1).map(n => (
+                <option key={n} value={n}>{n} von {seiten}</option>
+              ))}
+            </select>
+          </div>
         )}
       </div>
 

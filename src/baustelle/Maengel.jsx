@@ -320,6 +320,9 @@ function MangelForm({ projekt, mangel, plaene, andere, onPlaene, onFertig, onAbb
               <label className="text-xs font-semibold text-gray-500 uppercase tracking-wide">Stelle im Plan</label>
               <button className="btn btn-secondary px-3 py-1.5 text-xs" onClick={planAufklappen}>
                 <MapPin size={13} /> {planOffen ? 'zuklappen' : (ort ? 'Pin ändern' : 'Verorten')}
+                {!planOffen && !ort && plaene.length > 1 && (
+                  <span className="opacity-60"> ({plaene.length} Pläne)</span>
+                )}
               </button>
             </div>
             {!planOffen && ort && (
