@@ -1013,6 +1013,38 @@ Wer den Pfad kennt, kann ihn auch weiterhin eintippen und speichern.
 sich Issues erfassen, die mit Blickpunkt gespeichert werden und sich aus dem
 Protokoll heraus öffnen lassen.
 
+## Mängel: Pläne, Ausschnitte und die Anzeige an die Firma
+
+**Pläne hochladen (mehrere auf einmal):** Im Mängelmanagement oben auf
+**„Pläne hochladen"** → Dateien hineinziehen oder auswählen → Titel prüfen →
+hochladen. Ein mehrseitiges PDF wird **ein** Plan mit mehreren Seiten. Liegt
+der Plan schon auf der NAS, nimm stattdessen **„Plan aus Ablage"**.
+
+**Mangel verorten:** Beim Erfassen oder Bearbeiten auf den Plan tippen. Der
+Pin sitzt danach an dieser Stelle – und zwar dauerhaft, auch wenn später ein
+neuer Planstand dazukommt.
+
+**Planausschnitt:** Zu jedem verorteten Mangel erzeugt das Tool einen
+Ausschnitt um den Pin. Er erscheint
+- in der **Mängelliste** neben jeder Zeile (Schalter „Planausschnitt je
+  Mangel", dazu **eng / mittel / weit**),
+- im **Protokoll** neben der Maßnahme,
+- in der **Mängelanzeige** an die Firma.
+
+**Mängel im Plan (Protokoll):** Am Ende des Protokolls steht für jeden Plan
+ein Blatt mit allen Markern. Die Marker tragen die **Mangelnummer** („M12"),
+darunter steht, zu welcher Maßnahme sie gehören. Gefärbt wird nach dem Stand
+der Maßnahme. Der Plan wird im Ausdruck nie über zwei Seiten geteilt.
+
+**Mängelanzeige an die Firma:** Beim Mangel auf das Briefsymbol. Empfänger
+kommt aus den Projektkontakten, Betreff und Text lassen sich ändern.
+Planausschnitt und Fotos gehen mit. Nach dem Senden steht beim Mangel, wann
+die Anzeige an wen ging – diesen Nachweis braucht die Fristsetzung.
+
+> Ist der E-Mail-Versand (noch) nicht eingerichtet, bietet das Fenster an,
+> stattdessen das eigene Mail-Programm zu öffnen. Dann fehlen allerdings die
+> Bilder, und es wird nichts vermerkt.
+
 ## Prüfstation – Nachträge und Abschlagsrechnungen prüfen
 
 Die **Prüfstation** öffnest du über die Kachel **Prüfstation** im

@@ -1,13 +1,16 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { ArrowLeft, Plus, Camera, Trash2, Pencil, X, Loader, AlertCircle, Mail,
-         ArrowRight, MapPin, AlertOctagon, Printer, FileText, HardDrive } from 'lucide-react'
+         ArrowRight, MapPin, AlertOctagon, Printer, FileText, HardDrive, Upload } from 'lucide-react'
 import { formatDate, uid } from '../utils'
 import { savePhoto, loadPhotoUrl, removePhoto } from '../photoUtils'
 import PlanPin, { PlanPinAnsicht } from './PlanPin'
 import { vorschauErzeugen } from '../planVorschau'
 import { planBildUrl } from '../planHelfer'
 import { printMaengelliste } from '../maengelliste'
+import { ausschnittErzeugen, PIN_FARBE } from '../planAusschnitt'
 import PlanAusAblage from './PlanAusAblage'
+import PlaeneHochladen from './PlaeneHochladen'
+import MangelanzeigeModal from './MangelanzeigeModal'
 import brand from '../brand'
 
 const isServer = typeof window !== 'undefined' && !!window.__SERVER_MODE__
@@ -54,6 +57,8 @@ function ListeDialog({ defects, plaene, projectId, projectName, token,
   const [abnahme,    setAbnahme]    = useState('')
   const [mitFotos,   setMitFotos]   = useState(true)
   const [mitPlan,    setMitPlan]    = useState(true)
+  const [mitAussch,  setMitAussch]  = useState(true)      // Ausschnitt je Mangel
+  const [zoom,       setZoom]       = useState('mittel')  // eng | mittel | weit
   const [mitUnter,   setMitUnter]   = useState(true)
   // Sechs Spalten brauchen Platz – quer ist die Vorgabe.
   const [quer,       setQuer]       = useState(true)
@@ -81,10 +86,31 @@ function ListeDialog({ defects, plaene, projectId, projectName, token,
           }
         }
       }
+      // Planausschnitte: je Mangel ein Fenster um den Pin. Das Blatt mit
+      // zwanzig Pins beantwortet „wo genau?" nicht.
+      const ausschnitte = new Map()
+      if (mitAussch) {
+        for (const d of auswahl) {
+          if (!d.position || !d.planId) continue
+          const plan = plaene.find(p => p.id === d.planId)
+          const url  = planBildUrl(projectId, plan, d.planSeite || 1, token)
+          if (!url) continue
+          try {
+            const bild = await ausschnittErzeugen(url, d.position, {
+              nummer: d.no, farbe: PIN_FARBE[d.status] || PIN_FARBE.offen, zoom,
+            })
+            if (bild) ausschnitte.set(d.id, bild)
+          } catch (e) {
+            // Ein Plan ohne Seitenbild darf die Liste nicht verhindern.
+            console.warn('Ausschnitt fehlgeschlagen:', e)
+          }
+        }
+      }
+
       const ok = printMaengelliste(auswahl, {
         projektName: projectName, abnahmeDatum: abnahme, gliederung,
         fotos: mitFotos, planUebersicht: mitPlan, unterschriften: mitUnter, quer,
-        logoDataUrl, clientLogoDataUrl, fotoUrls, plaene,
+        logoDataUrl, clientLogoDataUrl, fotoUrls, plaene, ausschnitte,
         planBildUrl: (planId, seite) =>
           planBildUrl(projectId, plaene.find(p => p.id === planId), seite, token),
       })
@@ -145,6 +171,7 @@ function ListeDialog({ defects, plaene, projectId, projectName, token,
             {[[quer,     setQuer,     'Querformat (empfohlen, die Tabelle hat sechs Spalten)'],
               [mitFotos, setMitFotos, 'Fotos mitdrucken'],
               [mitPlan,  setMitPlan,  `Planübersicht mit Pins (${verortet} verortet)`],
+              [mitAussch, setMitAussch, `Planausschnitt je Mangel (${verortet} verortet)`],
               [mitUnter, setMitUnter, 'Unterschriftenzeilen']].map(([wert, setzen, label], i) => (
               <label key={i} className="flex items-center gap-2 text-sm text-gray-700">
                 <input type="checkbox" checked={wert} onChange={e => setzen(e.target.checked)} />
@@ -152,6 +179,23 @@ function ListeDialog({ defects, plaene, projectId, projectName, token,
               </label>
             ))}
           </div>
+
+          {mitAussch && verortet > 0 && (
+            <div>
+              <label className="block text-xs font-medium text-gray-500 mb-1">Ausschnitt</label>
+              <div className="grid grid-cols-3 gap-1">
+                {[['eng', 'Eng'], ['mittel', 'Mittel'], ['weit', 'Weit']].map(([v, l]) => (
+                  <button key={v} onClick={() => setZoom(v)}
+                    className={`text-xs px-2 py-2 border ${zoom === v
+                      ? 'bg-brand-600 text-white border-brand-600'
+                      : 'bg-white text-gray-600 border-gray-300 hover:border-gray-400'}`}>{l}</button>
+                ))}
+              </div>
+              <p className="text-xs text-gray-400 mt-1">
+                Ein Riss in der Bodenplatte braucht einen anderen Ausschnitt als eine Brandschottung im Schacht.
+              </p>
+            </div>
+          )}
 
           {fehler && (
             <div className="text-sm text-red-700 flex items-start gap-2">
@@ -320,6 +364,8 @@ export default function MaengelView({ project, protocols = [], serverUser, onBac
   const [planZeigen, setPlanZeigen] = useState(null) // defect-id: Planausschnitt offen
   const [listeOffen, setListeOffen] = useState(false) // Dialog „Mängelliste erzeugen"
   const [ablageOffen, setAblageOffen] = useState(false) // Plan aus der Projektablage holen
+  const [hochladenOffen, setHochladenOffen] = useState(false) // mehrere Plaene hochladen
+  const [anzeige, setAnzeige] = useState(null)   // Mangel, der angezeigt werden soll
   const lsKey = `kp_defects_${project.id}`
 
   const contacts = project.contacts || []
@@ -436,26 +482,6 @@ export default function MaengelView({ project, protocols = [], serverUser, onBac
     } catch (e) { setError(`Löschen fehlgeschlagen: ${e.message}`) }
   }
 
-  // Mängelanzeige per E-Mail (mailto – öffnet den Mail-Client mit Vorlage)
-  const mailDefect = (defect) => {
-    const contact = contacts.find(c => {
-      const full = c.name ? (c.company ? `${c.name} (${c.company})` : c.name) : c.company
-      return full === defect.responsible
-    })
-    const to = contact?.email || ''
-    const subject = `Mängelanzeige Nr. ${defect.no} – ${project.name}`
-    const body = [
-      `Sehr geehrte Damen und Herren,`, '',
-      `hiermit zeigen wir folgenden Mangel im Projekt ${project.name} an:`, '',
-      `Mangel Nr. ${defect.no}: ${defect.title}`,
-      defect.location ? `Ort/Bauteil: ${defect.location}` : '',
-      defect.description ? `Beschreibung: ${defect.description}` : '',
-      defect.dueDate ? `Frist zur Behebung: ${formatDate(defect.dueDate)}` : '',
-      '', 'Wir bitten um fristgerechte Behebung und Rückmeldung.', '', brand.appShort,
-    ].filter(l => l !== '').join('\n')
-    window.open(`mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`, '_blank')
-  }
-
   const filtered = filter === 'alle' ? defects : defects.filter(d => d.status === filter)
   const sorted   = [...filtered].sort((a, b) => (a.no || 0) - (b.no || 0))
   const openCnt  = defects.filter(d => d.status === 'offen' || d.status === 'in_arbeit').length
@@ -483,6 +509,10 @@ export default function MaengelView({ project, protocols = [], serverUser, onBac
             <button className="btn-secondary flex items-center gap-1.5" onClick={() => setAblageOffen(true)}
                     title="Plan aus dem Projektordner auf der NAS als Grundlage für die Verortung">
               <HardDrive size={15} /> Plan aus Ablage
+            </button>
+            <button className="btn-secondary flex items-center gap-1.5" onClick={() => setHochladenOffen(true)}
+                    title="Pläne vom Rechner hochladen – mehrere auf einmal">
+              <Upload size={15} /> Pläne hochladen
             </button>
             <button className="btn-secondary flex items-center gap-1.5" onClick={() => setListeOffen(true)}
                     title="Mängelliste als Dokument – Anlage zur Abnahme">
@@ -514,6 +544,20 @@ export default function MaengelView({ project, protocols = [], serverUser, onBac
         <PlanAusAblage projectId={project.id} token={token}
           onFertig={() => { setAblageOffen(false); ladePlaene() }}
           onClose={() => setAblageOffen(false)} />
+      )}
+
+      {anzeige && (
+        <MangelanzeigeModal
+          projectId={project.id} projektName={project.name} mangel={anzeige}
+          plaene={plaene} contacts={contacts} token={token} marke={brand.appShort}
+          onClose={() => setAnzeige(null)}
+          onGesendet={() => load()} />
+      )}
+
+      {hochladenOffen && (
+        <PlaeneHochladen projectId={project.id} token={token}
+          onFertig={() => ladePlaene()}
+          onClose={() => setHochladenOffen(false)} />
       )}
 
       {listeOffen && (
@@ -618,7 +662,7 @@ export default function MaengelView({ project, protocols = [], serverUser, onBac
                         onClick={() => setProtoPick(protoPick === d.id ? null : d.id)}><ArrowRight size={14} /></button>
                     )}
                     <button className="btn-ghost p-1.5 text-gray-400 hover:text-green-600" title="Mängelanzeige per E-Mail"
-                      onClick={() => mailDefect(d)}><Mail size={14} /></button>
+                      onClick={() => setAnzeige(d)}><Mail size={14} /></button>
                     <button className="btn-ghost p-1.5 text-gray-400 hover:text-brand-600" title="Bearbeiten" onClick={() => setEditing(d)}><Pencil size={14} /></button>
                     <button className="btn-ghost p-1.5 text-gray-400 hover:text-red-600" title="Löschen" onClick={() => remove(d)}><Trash2 size={14} /></button>
                   </div>

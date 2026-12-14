@@ -176,6 +176,13 @@ Domenicosgro/
 │   ├── maengelliste.js            # Mängelliste als Dokument (Anlage zur Abnahme)
 │   ├── components/PlanAusAblage.jsx  # Plan aus dem NAS-Projektordner wählen
 │   ├── components/OrdnerWaehlen.jsx  # Projektordner auf der NAS wählen
+│   ├── planAusschnitt.js             # Ausschnitt/Übersicht aus dem Planbild (Canvas)
+│   ├── planUpload.js                 # Plan anlegen + Datei + Seiten aufbereiten
+│   ├── protokollPlan.js              # Stelle einer Maßnahme, Blätter, Marker
+│   ├── useProtokollPlanbilder.js     # erzeugt die Planbilder für den Ausdruck
+│   ├── components/PlaeneHochladen.jsx    # mehrere Pläne auf einmal
+│   ├── components/MaengelImPlan.jsx      # Übersicht am Ende des Protokolls
+│   ├── components/MangelanzeigeModal.jsx # Anzeige an die Firma, mit Ausschnitt
 │   ├── druckSeiten.js             # Seitenumbruch von Hand: Fußzeile mit Logos und „Seite x von y“
 │   ├── pdfText.js                 # Zeilenumbruch fürs PDF – ohne ihn malt Text über den Nachbarn
 │   ├── fremdProtokollText.js      # aus Koordinaten wieder Zeilen und Spalten (ohne Importe, prüfbar)
@@ -960,6 +967,72 @@ Pin setzen (überall)  →  nur noch das PNG
   erkennen, der Hinweis steht in der Oberfläche.
 - Grenzen, die der Server zieht: der Plan muss zum Projekt gehören, die Stelle
   muss zwischen 0 und 1 liegen, `position: null` löscht die Verortung.
+
+### Planausschnitt und Mängel im Plan (14.12.2026)
+
+Drei Dinge, eine Grundlage: `src/planAusschnitt.js` schneidet im Browser aus
+dem Seitenbild eines Plans ein Fenster um den Pin (`ausschnittErzeugen`) oder
+zeichnet das ganze Blatt mit allen Pins (`uebersichtErzeugen`). Ergebnis ist
+immer eine **data:-URL**. Das ist kein Komfort, sondern Notwendigkeit: Das
+Protokoll-PDF rendert ein Chrome auf dem Server **ohne Sitzung**; eine
+Bildadresse mit Anmeldung bliebe dort leer.
+
+- **Mehrere Pläne auf einmal** – `src/planUpload.js` (Plan anlegen, Datei
+  senden, Seiten aufbereiten) und `PlaeneHochladen.jsx`. Hochgeladen wird
+  **nacheinander**: Das Aufbereiten rechnet im Browser (pdfjs), fünf PDF
+  gleichzeitig machen die Oberfläche unbenutzbar und sind nicht schneller.
+- **Ausschnitt je Mangel** – in der Mängelliste (Schalter plus eng/mittel/
+  weit), neben der Maßnahme im Protokoll-Ausdruck und in der Mängelanzeige.
+  `ausschnittFenster()` ist rein rechnerisch und damit prüfbar. Am Blattrand
+  wird das Fenster **verschoben, nicht beschnitten** – ein halber Ausschnitt
+  mit dem Pin am Bildrand sagt nicht, wo oben ist.
+- **Übersicht am Ende des Protokolls** – `MaengelImPlan.jsx`, gespeist von
+  `useProtokollPlanbilder.js`. Der Druck wartet in `buildServerPdf` auf
+  `planbilder.warten()`, sonst zieht er den DOM-Klon, bevor die Bilder da
+  sind.
+
+**Der Pin wird beim Übernehmen eingefroren** (`stelleEinfrieren` in
+`src/protokollPlan.js`, angewandt in `App.jsx`): `defectNo`, `planId`,
+`planSeite`, `planTitel`, `position` wandern in die Maßnahme. Ein Protokoll
+ist eine Urkunde – wird der Pin des Mangels später verschoben, darf sich das
+Protokoll von damals nicht rückwirkend ändern. Für Altbestand greift
+`stelleAus()` auf den Mangel zurück und vermerkt das im Ausdruck.
+
+**Beschriftung:** die **Mangelnummer** mit M davor (`markerText`), weil der
+Leser den Mangel sucht; die Maßnahmennummer steht in der Liste daneben.
+Ohne Mangelbezug bleibt die Maßnahmennummer – eine erfundene Mangelnummer
+wäre schlimmer. **Farbe** folgt dem Stand der MASSNAHME, nicht dem des
+Mangels: Im Protokoll geht es darum, was noch offen ist.
+
+**Ein Plan gehört auf EINE Seite** (ausdrücklicher Wunsch). Dafür braucht es
+zweierlei, eins allein genügt nicht:
+- `max-height` am Bild (Mängelliste `160mm` quer / `240mm` hoch, Protokoll
+  `195mm`), sonst läuft ein hochformatiger Plan über den Seitenfuß.
+- `page-break-inside: avoid` **nur um Überschrift und Bild**, nicht um die
+  Legende. Ein Blatt mit dreißig Pins würde die Regel sonst sprengen, und
+  Chrome schnitte doch mitten durch den Plan.
+Der Rahmen um das Bild bleibt `inline-block` und umschließt es genau – die
+Pins sitzen im ANTEIL des Rahmens, ein größerer Rahmen verschiebt sie.
+
+Prüfreihe: `npm run pruefe:planmarker` (Fenster, Randfälle, Stelle,
+Beschriftung, Blätter, Druckregeln der Mängelliste).
+
+### Mängelanzeige: Mail statt `mailto` (14.12.2026)
+
+`server/mangelanzeige.js`, `POST /api/projects/:id/defects/:defectId/anzeige`.
+Das alte `mailto` hatte zwei Löcher, die bei der Abnahme teuer werden: Ein
+`mailto` kann **keinen Anhang** tragen (der Ausschnitt blieb grundsätzlich
+draußen), und es bleibt **kein Nachweis**. Die Fristsetzung lebt davon, dass
+die Aufforderung nachweisbar zugegangen ist.
+
+- Ausschnitt und Fotos gehen **inline** (cid) mit, zusammen höchstens 6 MB.
+  Reicht es nicht, fliegen Fotos raus, **nicht** der Ausschnitt.
+- Der Mangel merkt sich jede Anzeige (`anzeigen[]`, `angezeigtAm`). Gesendet
+  wird vor dem Vermerk – ein Vermerk ohne Mail wäre schlimmer als keiner.
+- Ist der Versand nicht eingerichtet, sagt die Route das, und die Oberfläche
+  bietet den alten `mailto`-Weg als Rückfalltür an (ohne Bilder).
+
+Prüfreihe: `npm run pruefe:mangelanzeige`.
 
 ### Projektordner verknüpfen: wählen statt tippen (14.12.2026)
 

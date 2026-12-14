@@ -4,6 +4,7 @@ import { Plus, X, FileText, Image as ImageIcon, Trash2, Pencil, Upload, Loader, 
 import { formatDate } from '../utils'
 import { vorschauErzeugen } from '../planVorschau'
 import PlanAusAblage from './PlanAusAblage'
+import PlaeneHochladen from './PlaeneHochladen'
 
 const PLAN_TYPES = [
   { value: 'grundriss', label: 'Grundriss' },
@@ -145,6 +146,7 @@ export default function BimPlansPanel({ project, token, canEdit, onOpenPlan, onC
   const [error,    setError]    = useState(null)
   const [creating, setCreating] = useState(false)
   const [editing,  setEditing]  = useState(null)
+  const [stapel,   setStapel]   = useState(false)  // Fenster fuer mehrere Plaene
   const [ablage,   setAblage]   = useState(false)   // Fenster „Plan aus der Projektablage"
   // planId -> 'gleich' | 'neuer' | 'geaendert' | 'fehlt' | 'unbekannt'
   const [staende,  setStaende]  = useState({})
@@ -234,6 +236,13 @@ export default function BimPlansPanel({ project, token, canEdit, onOpenPlan, onC
               onClick={() => { setCreating(true); setEditing(null) }}
               className="flex items-center gap-1 text-xs px-2 py-1 bg-brand-700/60 hover:bg-brand-700 text-brand-200 border border-brand-600 transition-colors"
             ><Plus size={11} /> Neu</button>
+          )}
+          {canEdit && (
+            <button
+              onClick={() => { setStapel(true); setCreating(false); setEditing(null) }}
+              title="Mehrere Pläne auf einmal hochladen"
+              className="flex items-center gap-1 text-xs px-2 py-1 bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-600 transition-colors"
+            ><Upload size={11} /> Stapel</button>
           )}
           {canEdit && (
             <button
@@ -349,6 +358,12 @@ export default function BimPlansPanel({ project, token, canEdit, onOpenPlan, onC
       {creating && !editing && (
         <PlanForm projectId={project.id} token={token}
           onSaved={() => { setCreating(false); fetchPlans() }} onCancel={() => setCreating(false)} />
+      )}
+
+      {stapel && (
+        <PlaeneHochladen projectId={project.id} token={token}
+          onFertig={() => fetchPlans()}
+          onClose={() => setStapel(false)} />
       )}
 
       {ablage && (

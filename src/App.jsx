@@ -27,6 +27,7 @@ import ProjektdatenView      from './components/ProjektdatenView'
 import ProjektdatenbankView  from './components/ProjektdatenbankView'
 import Assistent             from './components/Assistent'
 import { hashPassword, uid, emptyActionItem, emptyParticipant, today, formatDate, NOTE_TYPES } from './utils'
+import { stelleEinfrieren } from './protokollPlan'
 import { buildProjectArchivePdf, downloadPdfBase64 } from './archivePdf'
 import { deriveKey, encryptJSON, decryptJSON, newSalt } from './crypto'
 
@@ -1082,6 +1083,11 @@ export default function App() {
           priority: defect.priority || 'mittel',
           remarks: '',
           defectId: defect.id,
+          // Die Stelle auf dem Plan wird KOPIERT, nicht verwiesen: Ein
+          // Protokoll ist eine Urkunde. Wird der Pin des Mangels später
+          // verschoben, darf sich dieses Protokoll nicht rueckwirkend
+          // aendern. Begruendung: src/protokollPlan.js
+          ...stelleEinfrieren(defect),
           releaseHistory: [],
         }],
       })

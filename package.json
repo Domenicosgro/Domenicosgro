@@ -21,7 +21,9 @@
     "pruefe:fremdprotokoll": "node scripts/pruefe-fremdprotokoll.mjs",
     "pruefe:planablage": "node scripts/pruefe-planablage.js",
     "pruefe:ordnerwahl": "node scripts/pruefe-ordnerwahl.js",
-    "pruefe:anmeldung": "node scripts/pruefe-anmeldung.js"
+    "pruefe:anmeldung": "node scripts/pruefe-anmeldung.js",
+    "pruefe:planmarker": "node scripts/pruefe-planmarker.js",
+    "pruefe:mangelanzeige": "node scripts/pruefe-mangelanzeige.js"
   },
   "dependencies": {
     "@azure/msal-node": "^5.2.2",

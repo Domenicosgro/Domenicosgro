@@ -21,7 +21,10 @@ function highlight(text, query) {
 
 export default function ActionItems({ items, onChange, agendaItems = [], projectContacts = [],
                                       protocolId = null, protocolDate = null, protocols = [],
-                                      canManageRelease = false, onOpenBimIssue = null }) {
+                                      canManageRelease = false, onOpenBimIssue = null,
+                                      // Ausschnitt je Maßnahme, nur für den Druck.
+                                      // Erzeugt in src/useProtokollPlanbilder.js.
+                                      planAusschnitte = null }) {
   const [hideCompleted, setHideCompleted] = useState(false)
   const [search, setSearch] = useState('')
 
@@ -205,6 +208,14 @@ export default function ActionItems({ items, onChange, agendaItems = [], project
               value={item.description}
               onChange={e => update(item.id, 'description', e.target.value)}
             />
+            {planAusschnitte?.get(item.id) && (
+              <div className="hidden print:block" style={{ marginTop: '1.5mm' }}>
+                <img src={planAusschnitte.get(item.id)} alt="Lage im Plan"
+                     style={{ height: '24mm', border: '0.5pt solid #ddd', display: 'block' }} />
+                <span style={{ fontSize: '6.5pt', color: '#888', letterSpacing: '.04em',
+                               textTransform: 'uppercase' }}>Lage im Plan</span>
+              </div>
+            )}
           </div>
           <button
             className="btn-ghost p-1 text-red-400 hover:text-red-600 hover:bg-red-50 no-print flex-shrink-0"

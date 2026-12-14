@@ -50,6 +50,7 @@ const PRIO_TEXT = { hoch: 'Hoch', mittel: 'Mittel', niedrig: 'Niedrig' }
  *   fotoUrls: Map<fotoId, dataUrl>,        // vorher geladen (async)
  *   plaene: [{ id, title, seiten }],
  *   planBildUrl: (planId, seite) => string,
+ *   ausschnitte: Map<mangelId, dataUrl>,   // vorher erzeugt (async)
  * }
  */
 export function buildMaengellistePrintHtml(maengel, optionen = {}) {
@@ -58,6 +59,7 @@ export function buildMaengellistePrintHtml(maengel, optionen = {}) {
     fotos = true, planUebersicht = true, unterschriften = true, quer = true,
     logoDataUrl = '', clientLogoDataUrl = '',
     fotoUrls = new Map(), plaene = [], planBildUrl = null,
+    ausschnitte = new Map(),
   } = optionen
 
   const liste = [...maengel].sort((a, b) => (a.no ?? 0) - (b.no ?? 0))
@@ -102,6 +104,7 @@ export function buildMaengellistePrintHtml(maengel, optionen = {}) {
 
   const mangelZeile = (m) => {
     const stand = ABNAHME_STAND[m.status] || ABNAHME_STAND.offen
+    const ausschnitt = ausschnitte.get(m.id) || null
     const bilder = fotos
       ? (m.photos || []).map(p => fotoUrls.get(p.id)).filter(Boolean)
         .map(u => `<img src="${u}" style="height:26mm;max-width:38mm;object-fit:cover;border:0.5pt solid #ddd;">`).join(' ')
@@ -116,6 +119,10 @@ export function buildMaengellistePrintHtml(maengel, optionen = {}) {
           <div class="titel">${esc(m.title)}</div>
           ${m.description ? `<div class="besch">${esc(m.description)}</div>` : ''}
           ${ortText ? `<div class="ort">${ortText}</div>` : ''}
+          ${ausschnitt ? `<div class="ausschnitt">
+            <img src="${ausschnitt}" alt="Planausschnitt">
+            <span>Lage im Plan</span>
+          </div>` : ''}
           ${bilder ? `<div class="fotos">${bilder}</div>` : ''}
         </td>
         <td class="klein">${esc(m.responsible || '–')}</td>
@@ -220,14 +227,24 @@ export function buildMaengellistePrintHtml(maengel, optionen = {}) {
   .halb { color: #1d4ed8; }
   .rot  { color: #b91c1c; font-weight: bold; }
   .gruppe { page-break-inside: auto; }
-  .planblatt { page-break-before: always; }
+  /* Ein Planblatt gehört auf EINE Seite: lieber eine neue Seite anfangen als
+     den Plan in der Mitte durchschneiden. */
+  .planblatt { page-break-before: always; page-break-inside: avoid; break-inside: avoid; }
+  /* Der Pin sitzt im ANTEIL des Rahmens. Der Rahmen muss deshalb genau so
+     groß sein wie das Bild – „inline-block" schrumpft ihn auf das Bild.
+     Die Höhe begrenzt das Bild zusätzlich, sonst läuft ein hochformatiger
+     Plan über den Seitenfuß hinaus und wird geteilt. */
   .planbild { position: relative; display: inline-block; max-width: 100%; }
-  .planbild img { max-width: 100%; display: block; border: 0.5pt solid #ccc; }
+  .planbild img { max-width: 100%; max-height: ${quer ? '160mm' : '240mm'};
+                  width: auto; height: auto; display: block; border: 0.5pt solid #ccc; }
+  .ausschnitt { margin-top: 1.5mm; }
+  .ausschnitt img { height: 26mm; border: 0.5pt solid #ddd; display: block; }
+  .ausschnitt span { font-size: 6.5pt; color: #888; letter-spacing: .04em; text-transform: uppercase; }
   .pin { position: absolute; transform: translate(-50%, -50%); min-width: 5.5mm; height: 5.5mm;
          padding: 0 1mm; border-radius: 3mm; background: #fff; border: 0.6pt solid currentColor;
          font-size: 7pt; font-weight: bold; line-height: 5.3mm; text-align: center; }
   .unterschriften { page-break-inside: avoid; margin-top: 8mm; }
-  @media print { .planblatt { page-break-before: always; } }
+  @media print { .planblatt { page-break-before: always; page-break-inside: avoid; } }
 </style></head>
 <body>
 <table style="width:100%;border-collapse:collapse;margin-bottom:5mm;">

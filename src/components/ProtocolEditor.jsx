@@ -8,6 +8,8 @@ import AgendaEmailModal from './AgendaEmailModal'
 import ProtocolEmailModal from './ProtocolEmailModal'
 import ProtocolItems    from './ProtocolItems'
 import ActionItems      from './ActionItems'
+import MaengelImPlan    from './MaengelImPlan'
+import useProtokollPlanbilder from '../useProtokollPlanbilder'
 import NotesSection     from './NotesSection'
 import { formatDate, buildProtocolNo, getChainNo, uid, emptyAgendaItem, emptyActionItem, distributionFor, emptyContact, isMirrorAction, infoItemsForProject,
          fremdAnhaengen, fremdZiele, fremdReiheTitel, FREMD_REIHE, FREMD_AUSGABE } from '../utils'
@@ -79,6 +81,13 @@ function promoteAgenda(agenda, existingItems) {
 export default function ProtocolEditor({ protocol, protocols, projects, projectContacts, serverUser, logoDataUrl, clientLogoDataUrl, onUpdate, onUpdateProject, onBack, onRefresh, onOpenBim, onOpenBimIssue, onOpenProtocol, notes = [], onCreateNote, onUpdateNote, onDeleteNote }) {
   const change = (patch) => onUpdate(protocol.id, patch)
   const linkedProject  = (projects ?? []).find(p => p.id === protocol.projectId) ?? null
+
+  // Planbilder für den Ausdruck: Ausschnitt je Maßnahme, Übersicht am Ende.
+  // Erzeugt wird im Browser; der PDF-Lauf wartet darauf (buildServerPdf).
+  const planbilder = useProtokollPlanbilder(
+    protocol.projectId,
+    protocol.actionItems ?? [],
+    typeof localStorage !== 'undefined' ? localStorage.getItem('kp_session_token') : null)
   // Freimeldung genehmigen: Systemadmin oder Projektadmin (Ersteller/Co-Admin)
   const canManageRelease = !!serverUser && (serverUser.role === 'admin'
     || (linkedProject && (linkedProject.projectAdminUser === serverUser.username
@@ -573,6 +582,10 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
   // per Konstruktion identisch zu window.print() (gleiches DOM + CSS, Print-Media),
   // aber deterministisch. Gibt das PDF als base64 zurück – wird von Druck UND
   // Versand genutzt.
+  // Ref statt Abhängigkeit: der Druckaufruf soll stabil bleiben.
+  const wartenRef = useRef(null)
+  wartenRef.current = planbilder.warten
+
   const buildServerPdf = useCallback(async () => {
     // 1. Bild-Anlagen vorab laden → als data:-URL inline im Druck-DOM
     const imageItems = (protocol.agendaItems ?? []).filter(
@@ -586,6 +599,9 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
       if (Object.keys(resolved).length > 0) flushSync(() => setPrintAttachmentData(resolved))
     }
     try {
+      // 1b. Planbilder abwarten: sie entstehen im Browser und müssen als
+      //     data:-URL im DOM stehen, bevor der Klon gezogen wird.
+      await wartenRef.current?.()
       // 2. Gesamtes CSS + Body einsammeln (Skripte und no-print-Elemente entfernt
       //    -> nur statisches Rendern, ohne unnoetigen Ballast)
       const { html } = await collectPrintHtml()
@@ -1171,6 +1187,7 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
             für den DRUCK eingebettet (Bedienelemente sind ohnehin no-print). */}
         <div className="py-6 hidden print:block">
           <ActionItems
+            planAusschnitte={planbilder.ausschnitte}
             items={protocol.actionItems ?? []}
             onChange={actionItems => change({ actionItems })}
             agendaItems={protocol.agendaItems ?? []}
@@ -1256,6 +1273,9 @@ export default function ProtocolEditor({ protocol, protocols, projects, projectC
             </ul>
           )}
         </div>
+
+        {/* Mängel im Plan (Druck) – Übersicht mit allen Markern */}
+        <MaengelImPlan blaetter={planbilder.blaetter} />
 
         {/* Anlagenverzeichnis (Druck) – am Ende des Protokolls */}
         {(protocol.attachments ?? []).length > 0 && (

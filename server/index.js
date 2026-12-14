@@ -1891,6 +1891,15 @@ function mountProjectStore(route, store, label) {
 mountProjectStore('diary',   db.diaryEntries, 'diary')
 mountProjectStore('defects', db.defects,      'defect')
 
+// ── Mängelanzeige an die Firma (Mail mit Planausschnitt) ─────────────────────
+// Warum nicht mehr „mailto": server/mangelanzeige.js
+require('./mangelanzeige').registerMangelanzeige(app, {
+  db, mailer, requireAuth, writeLimiter, getAccessibleProject, planDisplayName,
+  marke: MARKE, farbe: FARBE,
+  absenderAdresse: () =>
+    process.env.SMTP_FROM || process.env.GRAPH_SENDER || process.env.SMTP_USER || betreiber.mailFrom,
+})
+
 // ── Wetter für die Baudokumentation ──────────────────────────────────────────
 // Ermittelt das Wetter für Datum + Tageshälfte am Projektstandort (Anschrift des
 // Bauherrn aus den Projektdaten). Genutzt wird Open-Meteo: kostenlos, ohne
