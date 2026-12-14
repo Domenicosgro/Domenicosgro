@@ -206,6 +206,28 @@ const gleich = (name, ist, soll) =>
   gleich('ein Pin auf einem geloeschten Plan faellt zurueck', startPlan(liste, 'weg', 'og'), 'og')
   gleich('ohne Plaene bleibt es leer', startPlan([], 'eg', 'og'), '')
 
+  // ── Stand der Mangelverfolgung (die Kachel) ─────────────────────────────
+  const { maengelStand } = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'maengelStand.js')).href)
+  console.log('\nStand der Mangelverfolgung')
+  const st = maengelStand([
+    { status: 'offen' }, { status: 'offen' }, { status: 'offen' },
+    { status: 'in_arbeit' }, { status: 'in_arbeit' },
+    { status: 'behoben' }, { status: 'behoben' }, { status: 'behoben' }, { status: 'behoben' },
+    { status: 'abgenommen' }, { status: 'abgenommen' }, { status: 'abgenommen' },
+  ])
+  gleich('zwoelf Maengel, drei Lager', [st.gesamt, st.offen, st.behoben, st.abgenommen], [12, 5, 4, 3])
+  // "in Arbeit" ist nicht vom Tisch - auf der Kachel gehoert es zu offen.
+  gleich('erledigt sind behoben UND abgenommen', st.prozent, 58)
+  // Sonst verschwaende ein unbekannter Zustand Maengel aus der Zaehlung.
+  gleich('ein Mangel ohne Zustand zaehlt als offen',
+    maengelStand([{}, { status: 'behoben' }]).offen, 1)
+  gleich('leere Liste', maengelStand([]), { gesamt: 0, offen: 0, behoben: 0, abgenommen: 0, prozent: 0 })
+  gleich('kaputte Eingabe wirft nicht', maengelStand(null).gesamt, 0)
+  gleich('alles abgenommen sind 100 Prozent',
+    maengelStand([{ status: 'abgenommen' }]).prozent, 100)
+  gleich('die drei Lager ergeben immer das Ganze',
+    st.offen + st.behoben + st.abgenommen, st.gesamt)
+
 console.log(`\n${gruen} gruen, ${rot} rot`)
   process.exit(rot ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })

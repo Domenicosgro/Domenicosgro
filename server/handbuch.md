@@ -568,7 +568,7 @@ Kontakte, Info-Punkte, beauftragte Leistungsphasen), darunter die Kacheln:
 | **Notizen & Notizbuch** | Akten- und Telefonnotizen, dazu das projektinterne Notizbuch |
 | **Info-Punkte** | Festhaltungen, die keine Aufgabe sind |
 | **Baudokumentation** | das Bautagebuch |
-| **Mängel** | Mängelerfassung und -verfolgung |
+| **Mangelverfolgung** | Mängel erfassen, verorten, anzeigen, abnehmen · die Kachel zeigt den Stand als Ring |
 | **Dateiablage** | die verknüpften Projektordner auf der NAS |
 | **BIM-Modell** | IFC-Modell ansehen, Issues erfassen |
 | **Planungsphase / Bauphase** | schaltet um, welche Kacheln im Vordergrund stehen |
@@ -776,10 +776,16 @@ Punkt wird nicht zweimal übernommen.
 
 ---
 
-## Baudokumentation und Mängel
+## Baudokumentation und Mangelverfolgung
 
-**Baudokumentation** (Bautagebuch) hält den Bauablauf fest, **Mängel** erfasst
-und verfolgt Mängel bis zur Beseitigung.
+**Baudokumentation** (Bautagebuch) hält den Bauablauf fest, die
+**Mangelverfolgung** begleitet einen Mangel von der Aufnahme über die Anzeige
+an die Firma bis zur Abnahme.
+
+Die Kachel im Projekt zeigt den Stand auf einen Blick: **grün abgenommen,
+blau behoben, rot offen**. Blau und Grün bewusst getrennt – „behoben" heißt
+gemeldet, aber noch nicht abgenommen, und bei der Abnahme ist genau das der
+Unterschied. Die Prozentzahl fasst beides als erledigt zusammen.
 
 > **Achtung:** Beide speichern **nicht** von selbst. Hier muss die
 > Schaltfläche zum Speichern gedrückt werden, sonst ist die Eingabe weg.
@@ -900,7 +906,7 @@ bei Plänen, die vorher hochgeladen wurden, steht im Mangel die Schaltfläche
 ### Einen Plan aus der Projektablage holen
 
 Der Plan liegt meistens längst im Projektordner auf der NAS. Ihn ein zweites
-Mal hochzuladen ist unnötig: Im Mängelmanagement steht oben **„Plan aus
+Mal hochzuladen ist unnötig: In der Mangelverfolgung steht oben **„Plan aus
 Ablage"**, in der Planverwaltung der Knopf **„Ablage"**. Es öffnet sich der
 Projektordner, durchblättern, PDF oder Bild antippen, Titel prüfen,
 **„Plan übernehmen"**. Die Seiten werden gleich aufbereitet, danach lässt sich
@@ -1015,7 +1021,7 @@ Protokoll heraus öffnen lassen.
 
 ## Mängel: Pläne, Ausschnitte und die Anzeige an die Firma
 
-**Pläne wählen (mehrere auf einmal):** Im Mängelmanagement oben auf
+**Pläne wählen (mehrere auf einmal):** In der Mangelverfolgung oben auf
 **„Pläne wählen"** → durch den Projektordner blättern → Pläne antippen →
 Titel prüfen → übernehmen. Die Auswahl bleibt beim Wechsel in einen anderen
 Ordner stehen, du kannst also quer durch die Ablage sammeln. Ein

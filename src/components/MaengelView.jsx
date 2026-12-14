@@ -519,7 +519,7 @@ export default function MaengelView({ project, protocols = [], serverUser, onBac
           <button className="btn-secondary no-print" onClick={onBack}><ArrowLeft size={16} /> Dashboard</button>
           <div>
             <h1 className="text-2xl font-bold text-night flex items-center gap-2">
-              <AlertOctagon size={22} className="text-brand-600" /> Mängelmanagement
+              <AlertOctagon size={22} className="text-brand-600" /> Mangelverfolgung
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
               {project.name} · {defects.length} M{defects.length === 1 ? 'angel' : 'ängel'}

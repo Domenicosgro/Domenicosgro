@@ -970,6 +970,28 @@ Pin setzen (überall)  →  nur noch das PNG
 - Grenzen, die der Server zieht: der Plan muss zum Projekt gehören, die Stelle
   muss zwischen 0 und 1 liegen, `position: null` löscht die Verortung.
 
+### Mangelverfolgung: Stand auf der Kachel (14.12.2026)
+
+Die Kachel heißt jetzt **Mangelverfolgung** (auch die Überschrift der
+Ansicht) und zeigt den Stand als Ring, wie die Maßnahmen – nur mit DREI
+Lagern statt zwei:
+
+| Farbe | Bedeutung |
+|---|---|
+| grün | abgenommen |
+| blau | behoben, Abnahme offen |
+| rot | offen (einschließlich „in Arbeit") |
+
+Blau und Grün sind bewusst getrennt. „Behoben" heißt gemeldet, nicht
+abgenommen; bei den Maßnahmen genügt erledigt/offen, bei einem Mangel ist
+genau dieser Unterschied der Grund, warum man zur Abnahme noch einmal
+hinfährt. Die Prozentzahl fasst beides als „vom Tisch" zusammen.
+
+Gezählt wird in `src/maengelStand.js`, nicht in der Kachel: Auf der Kachel
+darf nichts anderes stehen als in der Ansicht. Ein Mangel mit unbekanntem
+Zustand zählt als offen, statt aus der Zählung zu fallen. Geprüft in
+`pruefe:planmarker`.
+
 ### Welcher Plan? Die Wahl sichtbar machen (14.12.2026)
 
 Den Plan konnte man beim Erfassen eines Mangels schon immer wechseln – nur
@@ -1150,7 +1172,7 @@ Der Plan liegt meistens längst im Projektordner auf der NAS. Das Fenster
 `src/components/PlanAusAblage.jsx` blättert darin (über die vorhandene Route
 `/api/projects/:id/files`) und holt ihn ins Tool. Erreichbar aus der
 Planverwaltung (`BimPlansPanel`, Knopf „Ablage") und aus dem
-Mängelmanagement (Knopf „Plan aus Ablage").
+Mangelverfolgung (Knopf „Pläne wählen").
 
 - **Kopie, nicht Verweis.** Der Server holt die Datei EINMAL in den
   Planspeicher. Grund ist der Pin: Er ist ein Anteil der Planfläche, kein

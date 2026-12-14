@@ -3,6 +3,7 @@ import { ArrowLeft, FileText, Users, HardHat, Pencil, NotebookPen, ChevronRight,
 import ProjectAdminPanel from './ProjectAdminPanel'
 import { lphRange } from './ProjektdatenView'
 import { liveActionItems, infoItemsForProject } from '../utils'
+import { maengelStand } from '../maengelStand'
 
 const isServer = typeof window !== 'undefined' && !!window.__SERVER_MODE__
 
@@ -61,6 +62,48 @@ function DashboardTile({ icon, title, subtitle, accent, onClick, stat1, stat2, c
   )
 }
 
+/**
+ * Mangelverfolgung als Ring. Anders als bei den Maßnahmen gibt es hier DREI
+ * Lager, und das mittlere ist das wichtigste: „behoben" heißt gemeldet, aber
+ * noch nicht abgenommen. Beides in einen Topf zu werfen wäre bequem und bei
+ * der Abnahme falsch – deshalb ein eigener Ring in Blau.
+ *
+ * Die Farben sind dieselben wie am Pin und in der Mängelliste.
+ */
+export function MaengelDonut({ offen, behoben, abgenommen, prozent }) {
+  const gesamt = offen + behoben + abgenommen
+  const size = 54, stroke = 7, r = (size - stroke) / 2, c = 2 * Math.PI * r
+  const anteil = (n) => (gesamt ? n / gesamt : 0)
+  // Die Segmente liegen hintereinander auf demselben Kreis: erst das grüne,
+  // dann das blaue dahinter. Der Rest des Rings bleibt rot – das ist das Offene.
+  const ring = (farbe, laenge, versatz) => (
+    <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={farbe} strokeWidth={stroke}
+            strokeDasharray={`${c * laenge} ${c}`} strokeDashoffset={-c * versatz} />
+  )
+  return (
+    <div className="flex items-center gap-2">
+      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="flex-shrink-0 -rotate-90">
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none"
+                stroke={gesamt ? '#DC2626' : '#E5E7EB'} strokeWidth={stroke} />
+        {behoben > 0    && ring('#2563EB', anteil(behoben), anteil(abgenommen))}
+        {abgenommen > 0 && ring('#16A34A', anteil(abgenommen), 0)}
+      </svg>
+      <div className="text-[10px] leading-tight">
+        <div className="text-sm font-bold text-night leading-none">{prozent}%</div>
+        <div className="flex items-center gap-1 text-green-700 mt-1">
+          <span className="w-2 h-2 rounded-full bg-green-600 inline-block flex-shrink-0" /> {abgenommen} abgenommen
+        </div>
+        <div className="flex items-center gap-1 text-blue-700">
+          <span className="w-2 h-2 rounded-full bg-blue-600 inline-block flex-shrink-0" /> {behoben} behoben
+        </div>
+        <div className="flex items-center gap-1 text-red-700">
+          <span className="w-2 h-2 rounded-full bg-red-600 inline-block flex-shrink-0" /> {offen} offen
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function ProjectDashboard({
   project, protocols, notes, serverUser, globalLogoDataUrl,
   onUpdateProject, onBack, onOpenProtocols, onOpenNotes, onManageContacts, onOpenMassnahmen, onOpenBim,
@@ -88,6 +131,20 @@ export default function ProjectDashboard({
       .catch(() => {})
     return () => { alive = false }
   }, [project.id, onOpenPruefstation])
+  // Mangelverfolgung: Zahlen fuer die Kachel. Dieselbe Quelle wie die
+  // Maengelansicht, damit auf der Kachel nichts anderes steht als drinnen.
+  const [maengel, setMaengel] = useState(null)
+  useEffect(() => {
+    if (!onOpenMaengel) return
+    const t = typeof localStorage !== 'undefined' ? localStorage.getItem('kp_session_token') : null
+    let laeuft = true
+    fetch(`/api/projects/${project.id}/defects`, { headers: t ? { Authorization: `Bearer ${t}` } : {} })
+      .then(r => (r.ok ? r.json() : []))
+      .then(l => { if (laeuft && Array.isArray(l)) setMaengel(l) })
+      .catch(() => {})
+    return () => { laeuft = false }
+  }, [project.id, onOpenMaengel])
+
   const [bimIssues,      setBimIssues]      = useState([])
 
   useEffect(() => {
@@ -121,6 +178,8 @@ export default function ProjectDashboard({
   const openActions  = allActions.filter(a => a.status === 'offen' || a.status === 'in_arbeit').length
   const doneActions  = allActions.filter(a => a.status === 'erledigt').length
   const openBimIssues = bimIssues.filter(i => i.status === 'offen' || i.status === 'in_arbeit').length
+
+  const mZahl = maengelStand(maengel || [])
 
   // Info-Punkte (Zuständigkeit "Info") über alle Protokolle des Projekts
   const infoRows   = infoItemsForProject(protos, protocols)
@@ -265,14 +324,19 @@ export default function ProjectDashboard({
           />
         )}
 
-        {/* Mängelmanagement */}
+        {/* Mangelverfolgung */}
         {onOpenMaengel && (
           <DashboardTile
             icon={<AlertOctagon size={20} />}
-            title="Mängel"
-            subtitle="Mängel mit Foto erfassen, verfolgen und als Mängelanzeige versenden"
+            title="Mangelverfolgung"
+            subtitle="Mängel mit Foto erfassen, im Plan verorten und als Mängelanzeige versenden"
             accent="border-red-400"
             onClick={onOpenMaengel}
+            stat1={{ value: mZahl.gesamt, label: mZahl.gesamt === 1 ? 'Mangel' : 'Mängel' }}
+            chart={maengel && mZahl.gesamt > 0
+              ? <MaengelDonut offen={mZahl.offen} behoben={mZahl.behoben}
+                              abgenommen={mZahl.abgenommen} prozent={mZahl.prozent} />
+              : undefined}
           />
         )}
 
