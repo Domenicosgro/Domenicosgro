@@ -237,17 +237,12 @@ export default function BimPlansPanel({ project, token, canEdit, onOpenPlan, onC
               className="flex items-center gap-1 text-xs px-2 py-1 bg-brand-700/60 hover:bg-brand-700 text-brand-200 border border-brand-600 transition-colors"
             ><Plus size={11} /> Neu</button>
           )}
-          {canEdit && (
-            <button
-              onClick={() => { setStapel(true); setCreating(false); setEditing(null) }}
-              title="Mehrere Pläne auf einmal hochladen"
-              className="flex items-center gap-1 text-xs px-2 py-1 bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-600 transition-colors"
-            ><Upload size={11} /> Stapel</button>
-          )}
+          {/* Kein eigener Knopf mehr fuer „Stapel": Hochladen steht im
+              Ablage-Fenster als Ausnahme. Der Normalfall ist die Ablage. */}
           {canEdit && (
             <button
               onClick={() => { setAblage(true); setCreating(false); setEditing(null) }}
-              title="Plan aus dem Projektordner auf der NAS holen"
+              title="Pläne aus dem Projektordner auf der NAS holen – mehrere auf einmal"
               className="flex items-center gap-1 text-xs px-2 py-1 bg-gray-800 hover:bg-gray-700 text-gray-300 border border-gray-600 transition-colors"
             ><HardDrive size={11} /> Ablage</button>
           )}
@@ -367,8 +362,9 @@ export default function BimPlansPanel({ project, token, canEdit, onOpenPlan, onC
       )}
 
       {ablage && (
-        <PlanAusAblage projectId={project.id} token={token}
-          onFertig={() => { setAblage(false); fetchPlans() }}
+        <PlanAusAblage projectId={project.id} token={token} vorhandene={plans}
+          onFertig={(neue, glatt) => { fetchPlans(); if (glatt) setAblage(false) }}
+          onHochladen={() => { setAblage(false); setStapel(true) }}
           onClose={() => setAblage(false)} />
       )}
     </div>

@@ -20,8 +20,8 @@ export const VORSCHAU_MAX_SEITEN = 40
 // damit die Baustellen-Oberfläche sie benutzen kann, ohne den Renderer in
 // ihrem Bündel zu haben. Hier weitergereicht, damit Aufrufer eine Anlaufstelle
 // haben.
-export { brauchtVorschau, planBepinnbar, seiteBereit, planBildUrl } from './planHelfer'
-import { brauchtVorschau } from './planHelfer'
+export { brauchtVorschau, planBepinnbar, seiteBereit, planBildUrl } from './planHelfer.js'
+import { brauchtVorschau } from './planHelfer.js'
 
 let pdfjsP = null
 async function pdfjs() {

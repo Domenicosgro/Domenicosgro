@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { ArrowLeft, Plus, Camera, Trash2, Pencil, X, Loader, AlertCircle, Mail,
-         ArrowRight, MapPin, AlertOctagon, Printer, FileText, HardDrive, Upload,
+         ArrowRight, MapPin, AlertOctagon, Printer, FileText, HardDrive,
          Table2 } from 'lucide-react'
 import { formatDate, uid } from '../utils'
 import { savePhoto, loadPhotoUrl, removePhoto } from '../photoUtils'
@@ -526,15 +526,14 @@ export default function MaengelView({ project, protocols = [], serverUser, onBac
         </div>
         {!editing && (
           <div className="flex items-center gap-2 no-print">
-            {/* Der Plan für die Verortung liegt meistens längst im Projektordner.
-                Ihn hier holen zu können erspart den Umweg über die Planverwaltung. */}
+            {/* EIN Weg zum Plan: Er liegt in der Projektablage. Hochladen ist
+                die Ausnahme und steht deshalb im Fenster, nicht hier – zwei
+                gleichwertige Knöpfe lassen den Benutzer wählen, wo es nichts
+                zu wählen gibt. */}
             <button className="btn-secondary flex items-center gap-1.5" onClick={() => setAblageOffen(true)}
-                    title="Plan aus dem Projektordner auf der NAS als Grundlage für die Verortung">
-              <HardDrive size={15} /> Plan aus Ablage
-            </button>
-            <button className="btn-secondary flex items-center gap-1.5" onClick={() => setHochladenOffen(true)}
-                    title="Pläne vom Rechner hochladen – mehrere auf einmal">
-              <Upload size={15} /> Pläne hochladen
+                    title="Pläne aus dem Projektordner auf der NAS als Grundlage für die Verortung – mehrere auf einmal">
+              <HardDrive size={15} /> Pläne wählen
+              {plaene.length > 0 && <span className="text-xs opacity-60">{plaene.length}</span>}
             </button>
             <button className="btn-secondary flex items-center gap-1.5" onClick={() => setListeOffen(true)}
                     title="Mängelliste als Dokument – Anlage zur Abnahme">
@@ -563,8 +562,9 @@ export default function MaengelView({ project, protocols = [], serverUser, onBac
       </div>
 
       {ablageOffen && (
-        <PlanAusAblage projectId={project.id} token={token}
-          onFertig={() => { setAblageOffen(false); ladePlaene() }}
+        <PlanAusAblage projectId={project.id} token={token} vorhandene={plaene}
+          onFertig={(neue, glatt) => { ladePlaene(); if (glatt) setAblageOffen(false) }}
+          onHochladen={() => { setAblageOffen(false); setHochladenOffen(true) }}
           onClose={() => setAblageOffen(false)} />
       )}
 

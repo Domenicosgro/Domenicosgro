@@ -27,6 +27,47 @@ const pruefe = (name, ok, extra = '') => {
   if (!ok) fehler++
 }
 
+// ── Auswahl mehrerer Plaene ─────────────────────────────────────────────────
+// Die Helfer liegen in src/, damit sie hier pruefbar sind und nicht in der
+// Komponente verschwinden.
+async function helferPruefen() {
+  const { pathToFileURL } = require('url')
+  const laden = async (d) => await import(pathToFileURL(path.join(__dirname, '..', 'src', d)).href)
+  const { schonImTool } = await laden('planHelfer.js')
+  const { titelAusDateiname, dateienSichten } = await laden('planUpload.js')
+
+  console.log('\nAuswahl mehrerer Plaene')
+  const plaene = [
+    { id: 'a', title: 'EG', herkunft: { pfad: '/projekte/1234_Halle/04_Plaene/EG.pdf' } },
+    { id: 'b', title: 'Hochgeladen' },                       // ohne Herkunft
+    { id: 'c', title: 'OG', herkunft: {} },                  // Herkunft ohne Pfad
+  ]
+  const bekannt = schonImTool(plaene)
+  pruefe('ein geholter Plan wird an seinem Pfad wiedererkannt',
+         bekannt.get('/projekte/1234_Halle/04_Plaene/EG.pdf')?.id === 'a')
+  pruefe('ein hochgeladener Plan steht nicht im Wege', bekannt.size === 1, String(bekannt.size))
+  // Sonst wuerde eine zufaellig gleich heissende Datei als "schon im Tool"
+  // gelten und liesse sich nicht mehr waehlen.
+  pruefe('ein anderer Pfad gilt als unbekannt',
+         !bekannt.has('/projekte/1234_Halle/04_Plaene/OG.pdf'))
+  pruefe('ohne Plaene ist nichts bekannt', schonImTool().size === 0)
+  pruefe('kaputte Eintraege werfen nicht', schonImTool([null, undefined, 1]).size === 0)
+
+  // Unterstriche werden zu Leerzeichen: Dateinamen sind fuer Dateisysteme
+  // gemacht, der Titel steht spaeter im Protokoll und in der Maengelliste.
+  pruefe('Titelvorschlag ohne Endung, Unterstriche zu Leerzeichen',
+         titelAusDateiname('EG_Grundriss.pdf') === 'EG Grundriss')
+  pruefe('ein Name ganz ohne Rest wird nicht leer', titelAusDateiname('.pdf') === 'Plan')
+  pruefe('Punkte im Namen bleiben', titelAusDateiname('EG.2.Fassung.pdf') === 'EG.2.Fassung')
+  pruefe('ohne Endung unveraendert', titelAusDateiname('Lageplan') === 'Lageplan')
+
+  const { plaene: ok, verworfen } = dateienSichten([
+    { name: 'EG.pdf' }, { name: 'Foto.JPG' }, { name: 'Baubeschreibung.docx' },
+  ])
+  pruefe('PDF und Bild sind Plaene, die Textdatei nicht',
+         ok.length === 2 && verworfen.length === 1, JSON.stringify({ ok: ok.length, verworfen }))
+}
+
 // ── Pfadpruefung ────────────────────────────────────────────────────────────
 console.log('\nPfadpruefung: raus aus dem Projektordner geht nicht')
 {
@@ -261,6 +302,7 @@ server.listen(0, '127.0.0.1', async () => {
     console.log('\nABBRUCH: ' + e.stack)
     fehler++
   } finally {
+    try { await helferPruefen() } catch (e) { console.log('  FEHL Helfer: ' + e.message); fehler++ }
     server.close()
     fs.rmSync(plansDir, { recursive: true, force: true })
     console.log(fehler === 0 ? '\n--- alles gruen' : `\n--- ${fehler} Fehler`)

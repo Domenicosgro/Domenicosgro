@@ -1015,10 +1015,19 @@ Protokoll heraus öffnen lassen.
 
 ## Mängel: Pläne, Ausschnitte und die Anzeige an die Firma
 
-**Pläne hochladen (mehrere auf einmal):** Im Mängelmanagement oben auf
-**„Pläne hochladen"** → Dateien hineinziehen oder auswählen → Titel prüfen →
-hochladen. Ein mehrseitiges PDF wird **ein** Plan mit mehreren Seiten. Liegt
-der Plan schon auf der NAS, nimm stattdessen **„Plan aus Ablage"**.
+**Pläne wählen (mehrere auf einmal):** Im Mängelmanagement oben auf
+**„Pläne wählen"** → durch den Projektordner blättern → Pläne antippen →
+Titel prüfen → übernehmen. Die Auswahl bleibt beim Wechsel in einen anderen
+Ordner stehen, du kannst also quer durch die Ablage sammeln. Ein
+mehrseitiges PDF wird **ein** Plan mit mehreren Seiten.
+
+Pläne, die schon im Tool sind, stehen grau mit dem Vermerk „schon im Tool"
+und lassen sich nicht ein zweites Mal holen – sonst gäbe es denselben Plan
+zweimal, jeden mit eigenen Pins. Liegt in der Ablage inzwischen eine neuere
+Fassung, meldet sich das Tool am Plan selbst.
+
+Was nicht in der Ablage liegt (Handskizze, Foto), geht unten links über
+**„Nicht in der Ablage? Vom Rechner hochladen"**.
 
 **Mangel verorten:** Beim Erfassen oder Bearbeiten auf den Plan tippen. Der
 Pin sitzt danach an dieser Stelle – und zwar dauerhaft, auch wenn später ein

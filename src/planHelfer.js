@@ -33,3 +33,17 @@ export function planBildUrl(projectId, plan, seite = 1, token = null) {
     ? `${basis}/vorschau?seite=${seite}${t ? `&${t}` : ''}`
     : `${basis}/file${t ? `?${t}` : ''}`
 }
+
+/**
+ * Welche Dateien aus der Projektablage stecken schon als Plan im Tool?
+ * Schluessel ist der Pfad auf der NAS.
+ *
+ * Ein zweites Mal geholt waere ein zweiter Plan mit eigenen Pins - und
+ * niemand saehe mehr, welcher der beiden gilt. Fuer eine NEUERE Fassung
+ * gibt es den Hinweis am Plan selbst ("neuerer Stand").
+ */
+export function schonImTool(plaene = []) {
+  const m = new Map()
+  for (const p of plaene) if (p && p.herkunft && p.herkunft.pfad) m.set(p.herkunft.pfad, p)
+  return m
+}

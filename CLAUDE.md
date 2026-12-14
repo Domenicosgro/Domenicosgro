@@ -970,6 +970,28 @@ Pin setzen (überall)  →  nur noch das PNG
 - Grenzen, die der Server zieht: der Plan muss zum Projekt gehören, die Stelle
   muss zwischen 0 und 1 liegen, `position: null` löscht die Verortung.
 
+### Ein Weg zum Plan: die Ablage (14.12.2026)
+
+Nebeneinander standen „Plan aus Ablage" und „Pläne hochladen" – zwei
+gleichwertige Knöpfe für dieselbe Sache. Das ist keine Wahl, das ist eine
+Frage an den Benutzer, die er nicht beantworten kann. Die Pläne liegen im
+Projektordner, also ist DAS der Weg. Hochladen steht jetzt als Ausnahme
+unten links im Fenster (Handskizze, Foto, Projekt ohne verknüpften Ordner).
+Gleiches in der Planverwaltung: „Stapel" ist weg, der Weg führt über die
+Ablage.
+
+`PlanAusAblage.jsx` wählt **mehrere** Pläne, auch über Ordner hinweg – die
+Auswahl liegt in einem eigenen Zustand und überlebt das Blättern. Geholt
+wird nacheinander (das Aufbereiten rechnet im Browser), und ein Fehler
+beendet den Lauf NICHT: Dass der dritte Plan klemmt, ist kein Grund, die
+anderen drei noch einmal holen zu lassen. Gab es Probleme, bleibt das
+Fenster offen und zählt sie auf; sonst schließt es.
+
+`schonImTool()` (in `src/planHelfer.js`, damit es prüfbar bleibt) merkt am
+Herkunftspfad, welche Datei schon drin ist. Zweimal geholt wäre derselbe
+Plan zweimal, jeder mit eigenen Pins, und niemand sähe mehr, welcher gilt.
+Für eine NEUERE Fassung gibt es den Hinweis am Plan selbst.
+
 ### Mängelliste als Excel-Mappe (14.12.2026)
 
 `src/xlsx.js` schreibt eine .xlsx **ohne Bibliothek**: Die Datei ist ein ZIP

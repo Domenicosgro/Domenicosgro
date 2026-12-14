@@ -6,7 +6,7 @@
 //
 // Die Seitenbilder entstehen im Browser (`planVorschau.js`), nicht auf dem
 // Server. Ohne sie lässt sich auf dem Plan kein Mangel verorten.
-import { vorschauErzeugen } from './planVorschau'
+import { vorschauErzeugen } from './planVorschau.js'
 
 const kopf = (token) => (token ? { Authorization: `Bearer ${token}` } : {})
 
