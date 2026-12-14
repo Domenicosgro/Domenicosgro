@@ -176,6 +176,8 @@ Domenicosgro/
 │   ├── maengelliste.js            # Mängelliste als Dokument (Anlage zur Abnahme)
 │   ├── components/PlanAusAblage.jsx  # Plan aus dem NAS-Projektordner wählen
 │   ├── components/OrdnerWaehlen.jsx  # Projektordner auf der NAS wählen
+│   ├── xlsx.js                       # .xlsx schreiben (ZIP + OOXML, ohne Bibliothek)
+│   ├── maengelExcel.js               # Mängelliste als Arbeitsblatt für die Firma
 │   ├── planAusschnitt.js             # Ausschnitt/Übersicht aus dem Planbild (Canvas)
 │   ├── planUpload.js                 # Plan anlegen + Datei + Seiten aufbereiten
 │   ├── protokollPlan.js              # Stelle einer Maßnahme, Blätter, Marker
@@ -967,6 +969,37 @@ Pin setzen (überall)  →  nur noch das PNG
   erkennen, der Hinweis steht in der Oberfläche.
 - Grenzen, die der Server zieht: der Plan muss zum Projekt gehören, die Stelle
   muss zwischen 0 und 1 liegen, `position: null` löscht die Verortung.
+
+### Mängelliste als Excel-Mappe (14.12.2026)
+
+`src/xlsx.js` schreibt eine .xlsx **ohne Bibliothek**: Die Datei ist ein ZIP
+mit ein paar XML-Dateien, gespeichert ohne Komprimierung („store"). Das
+spart eine Abhängigkeit, die im Browser mitgeladen und auf der NAS
+mitgebaut werden müsste – gebraucht wird hier eine Liste mit Kopfzeile,
+Breiten, Filter und ein paar Zahlen, nicht Formeln oder Diagramme.
+
+Zwei Dinge, die Excel unversöhnlich sieht: ein **rohes Steuerzeichen** im
+Text (dann meldet es die Mappe als beschädigt, nicht als fehlerhaft) und
+eine **falsche Prüfsumme** im ZIP. Beides deckt `xmlText()` bzw. `crc32()`
+ab, beides ist geprüft.
+
+`src/maengelExcel.js` baut daraus die Mängelliste. Die Arbeitsteilung:
+- **PDF** ist die Anlage zur Abnahme – unveränderlich, mit Fotos und Plänen.
+- **Excel** ist das Arbeitsblatt – es geht an die Firma, wird ausgefüllt und
+  kommt zurück. Deshalb die zwei leeren Spalten am Ende („Rückmeldung der
+  Firma", „behoben am") und deshalb stehen Fristen als **echte Datumswerte**
+  in der Zelle; sonst kann niemand danach sortieren.
+
+Keine Gruppenüberschriften in der Tabelle: Eine Zwischenzeile zerschießt
+Filter und Sortierung, und genau dafür will jemand eine Tabelle. Die
+gewählte Gliederung bestimmt stattdessen die Sortierung. Bilder bleiben
+draußen – zweihundert eingebettete Fotos bringen Excel ins Stolpern, und
+die Bilder stehen im PDF.
+
+Prüfreihe: `npm run pruefe:excel`. Sie prüft **zweimal**: die Rechnung in
+Node, und das fertige Paket mit einem FREMDEN Leser (Pythons `zipfile` und
+`expat`). Der prüft die Prüfsummen des Archivs und ob jedes XML wohlgeformt
+ist, ohne unseren eigenen Code dafür zu benutzen.
 
 ### Planausschnitt und Mängel im Plan (14.12.2026)
 

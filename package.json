@@ -23,6 +23,7 @@
     "pruefe:ordnerwahl": "node scripts/pruefe-ordnerwahl.js",
     "pruefe:anmeldung": "node scripts/pruefe-anmeldung.js",
     "pruefe:planmarker": "node scripts/pruefe-planmarker.js",
+    "pruefe:excel": "node scripts/pruefe-excel.js",
     "pruefe:mangelanzeige": "node scripts/pruefe-mangelanzeige.js"
   },
   "dependencies": {

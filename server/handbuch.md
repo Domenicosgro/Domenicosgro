@@ -1036,6 +1036,12 @@ ein Blatt mit allen Markern. Die Marker tragen die **Mangelnummer** („M12"),
 darunter steht, zu welcher Maßnahme sie gehören. Gefärbt wird nach dem Stand
 der Maßnahme. Der Plan wird im Ausdruck nie über zwei Seiten geteilt.
 
+**Mängelliste als Excel:** Im selben Fenster unten links **„Als Excel"**.
+Die Mappe hat eine Zeile je Mangel, Filter in der Kopfzeile und am Ende zwei
+leere Spalten: „Rückmeldung der Firma" und „behoben am". Gedacht ist sie zum
+Hinschicken, Ausfüllen und Zurückschicken. Fotos und Pläne sind nicht drin –
+dafür ist das PDF da.
+
 **Mängelanzeige an die Firma:** Beim Mangel auf das Briefsymbol. Empfänger
 kommt aus den Projektkontakten, Betreff und Text lassen sich ändern.
 Planausschnitt und Fotos gehen mit. Nach dem Senden steht beim Mangel, wann

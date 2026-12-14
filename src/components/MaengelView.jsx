@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { ArrowLeft, Plus, Camera, Trash2, Pencil, X, Loader, AlertCircle, Mail,
-         ArrowRight, MapPin, AlertOctagon, Printer, FileText, HardDrive, Upload } from 'lucide-react'
+         ArrowRight, MapPin, AlertOctagon, Printer, FileText, HardDrive, Upload,
+         Table2 } from 'lucide-react'
 import { formatDate, uid } from '../utils'
 import { savePhoto, loadPhotoUrl, removePhoto } from '../photoUtils'
 import PlanPin, { PlanPinAnsicht } from './PlanPin'
@@ -8,6 +9,7 @@ import { vorschauErzeugen } from '../planVorschau'
 import { planBildUrl } from '../planHelfer'
 import { printMaengelliste } from '../maengelliste'
 import { ausschnittErzeugen, PIN_FARBE } from '../planAusschnitt'
+import { maengelExcelHerunterladen } from '../maengelExcel'
 import PlanAusAblage from './PlanAusAblage'
 import PlaeneHochladen from './PlaeneHochladen'
 import MangelanzeigeModal from './MangelanzeigeModal'
@@ -121,6 +123,19 @@ function ListeDialog({ defects, plaene, projectId, projectName, token,
     } finally { setBusy(false) }
   }
 
+  // Excel ist das Arbeitsblatt, nicht die Anlage zur Abnahme: Es geht an die
+  // Firma, wird ausgefuellt und kommt zurueck. Deshalb braucht es weder Fotos
+  // noch Plaene - und deshalb geht es ohne Druckfenster direkt in den Download.
+  const excel = () => {
+    setFehler(null)
+    try {
+      maengelExcelHerunterladen(auswahl, { projektName: projectName, gliederung })
+      onClose()
+    } catch (e) {
+      setFehler(e.message || 'Die Mappe konnte nicht erzeugt werden.')
+    }
+  }
+
   const verortet = auswahl.filter(d => d.position).length
 
   return (
@@ -209,11 +224,18 @@ function ListeDialog({ defects, plaene, projectId, projectName, token,
           </p>
         </div>
 
-        <div className="flex justify-end gap-2 px-5 py-4 border-t border-gray-200">
+        <div className="flex items-center justify-between gap-2 px-5 py-4 border-t border-gray-200">
+          <button className="btn-secondary flex items-center gap-1.5" onClick={excel}
+                  disabled={busy || auswahl.length === 0}
+                  title="Tabelle zum Abhaken – ohne Fotos und Pläne, dafür sortierbar und filterbar">
+            <Table2 size={14} /> Als Excel
+          </button>
+          <div className="flex gap-2">
           <button className="btn-secondary" onClick={onClose}>Abbrechen</button>
           <button className="btn-primary flex items-center gap-1.5" onClick={drucken} disabled={busy || auswahl.length === 0}>
             {busy ? <Loader size={14} className="animate-spin" /> : <Printer size={14} />} Drucken / PDF
           </button>
+          </div>
         </div>
       </div>
     </div>
