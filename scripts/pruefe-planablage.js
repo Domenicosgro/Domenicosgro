@@ -124,7 +124,10 @@ const app = express()
 app.use(express.json())
 registerPlanAblage(app, {
   db, fileStation,
-  requireAuth: (req, _res, next) => { req.user = { username: 'pruefer', displayName: 'Pruefer' }; next() },
+  // req.user ist im echten Server der Benutzername als Zeichenkette, kein
+  // Objekt. Die Nachbildung muss das nachmachen, sonst prueft sie an der
+  // Wirklichkeit vorbei.
+  requireAuth: (req, _res, next) => { req.user = 'pruefer'; next() },
   writeLimiter: (_req, _res, next) => next(),
   getAccessibleProject: (req, res) => {
     if (!zugriff) { res.status(403).json({ error: 'Kein Zugriff.' }); return null }
@@ -132,7 +135,7 @@ registerPlanAblage(app, {
   },
   logEvent: (art, _req, text) => ereignisse.push(art + ' ' + text),
   plansDir,
-  planDisplayName: (u) => u?.displayName || u?.username || '',
+  planDisplayName: (u) => (u === 'pruefer' ? 'Pruefer' : String(u || '')),
 })
 
 const server = http.createServer(app)

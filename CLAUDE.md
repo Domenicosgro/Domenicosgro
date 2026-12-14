@@ -175,6 +175,7 @@ Domenicosgro/
 │   ├── planVorschau.js            # PDF → PNG im Browser, pdfjs wird nachgeladen
 │   ├── maengelliste.js            # Mängelliste als Dokument (Anlage zur Abnahme)
 │   ├── components/PlanAusAblage.jsx  # Plan aus dem NAS-Projektordner wählen
+│   ├── components/OrdnerWaehlen.jsx  # Projektordner auf der NAS wählen
 │   ├── druckSeiten.js             # Seitenumbruch von Hand: Fußzeile mit Logos und „Seite x von y“
 │   ├── pdfText.js                 # Zeilenumbruch fürs PDF – ohne ihn malt Text über den Nachbarn
 │   ├── fremdProtokollText.js      # aus Koordinaten wieder Zeilen und Spalten (ohne Importe, prüfbar)
@@ -960,6 +961,40 @@ Pin setzen (überall)  →  nur noch das PNG
 - Grenzen, die der Server zieht: der Plan muss zum Projekt gehören, die Stelle
   muss zwischen 0 und 1 liegen, `position: null` löscht die Verortung.
 
+### Projektordner verknüpfen: wählen statt tippen (14.12.2026)
+
+`project.fsPath` musste von Hand eingetippt werden. Das ging regelmäßig
+schief, und zwar auf eine Art, die niemand erkennen konnte: In DSM erzeugt
+man mit zwei Klicks einen **Freigabe-Link** (`https://gofile.me/…`) und hält
+ihn für die Verknüpfung. Der wurde stumm gespeichert, und die Ablage blieb
+danach ohne erkennbaren Grund leer.
+
+- `GET /api/projects/:id/ablage-browse?path=` (in `server/index.js` bei den
+  Dateiablage-Routen): ohne `path` die **Freigaben** der NAS, sonst die
+  Unterordner plus die Anzahl der Dateien darin. **Nur für
+  `isProjectManager`** — die Auswahl zeigt die ganze NAS, nicht nur den
+  Projektordner (den gibt es ja noch nicht). Ohne diese Grenze wäre es ein
+  Verzeichnisbrowser über die ganze NAS für jeden Angemeldeten.
+- `req.user` ist im Server der **Benutzername als Zeichenkette**, kein
+  Objekt. `req.user.username` ist `undefined` und ergibt stillschweigend ein
+  403; genau das ist beim Bauen passiert.
+- `pfadProblem()` in `src/utils.js` erkennt Freigabe-Links, QuickConnect- und
+  http-Adressen, Windows- und UNC-Pfade sowie relative Pfade und sagt im
+  Klartext, was stattdessen gebraucht wird. Leer bleibt erlaubt: Das löst die
+  Verknüpfung.
+- `src/components/OrdnerWaehlen.jsx` blättert; „Diesen Ordner nehmen"
+  übernimmt den gerade offenen Ordner, weil nicht jeder Projektordner
+  Unterordner hat.
+- **Kein Timer nach dem Speichern.** `updateProject` ändert nur den lokalen
+  Stand, der Server bekommt ihn gesammelt kurz darauf. Ein festes
+  `setTimeout(400)` zeigte deshalb „Kein Projektordner hinterlegt" — also
+  genau die Meldung, die man eben beseitigt hat. Jetzt löst der Effekt auf
+  `project.fsPath` das Neuladen aus, und `load()` fasst bei dieser einen
+  Meldung bis zu dreimal nach (0,5 s, 1 s, 1,5 s).
+- Prüfreihe: `npm run pruefe:ordnerwahl` (gegen den echten Server mit
+  nachgebildeter File Station). Wichtigste Prüfung: Ein Projektteilnehmer
+  **ohne** Verwaltungsrecht bekommt 403 und keine Freigabenliste.
+
 ### Pläne aus der Projektablage (`server/planAblage.js`, 14.12.2026)
 
 Der Plan liegt meistens längst im Projektordner auf der NAS. Das Fenster
@@ -1706,6 +1741,7 @@ Was bei Ausfall von Rechner oder NAS zu tun ist, steht in
   in Ordnung (Git und Docker ignorieren es), siehe aber den Fallstrick unten.
 
 ### Zuletzt behobene Fehler (Ursache → Lösung)
+- **Ein Freigabe-Link im Feld „NAS-Projektordner"** (14.12.2026) → in das Feld wurde `https://gofile.me/…` eingetragen, der Link aus „Datei freigeben" in DSM. Das Tool meldet sich mit dem eigenen Dienstkonto bei der File Station an und braucht den **Pfad**, nicht einen Link, der fremden Leuten Zugang gibt. Gespeichert wurde er trotzdem, und die Ablage blieb ohne erkennbaren Grund leer. **Ein Feld, das jede Eingabe annimmt, erzeugt Fehler, die niemand sieht.** Jetzt: `pfadProblem()` weist Links, Windows-Pfade und relative Pfade mit Begründung ab, und daneben steht „Ordner wählen" — blättern statt tippen. Prüfreihe: `npm run pruefe:ordnerwahl`.
 - **Ein Konto konnte sich nie anmelden** (`MG`, 14.12.2026) → in der Datenbank stand `"MG "` – beim Anlegen war ein Leerzeichen mitkopiert worden. `username` ist PRIMARY KEY, SQLite vergleicht TEXT bitgenau, also fand `db.users.get('MG')` nichts, und die Maske zeigte nur „Ungültige Anmeldedaten“. **Ein unsichtbares Zeichen macht ein Konto unerreichbar, ohne dass es irgendwo auffällt.** Jetzt: Eingabe wird beim Anmelden und beim Anlegen getrimmt, Leerzeichen im Namen werden abgewiesen, und findet der exakte Vergleich nichts, greift `db.users.findLose()` – Treffer ohne Rücksicht auf Schreibweise und Leerzeichen, **nur wenn er eindeutig ist** (im Bestand gibt es `sb` und `SB` als zwei Konten; mehrdeutig heißt abgewiesen). Die Sitzung trägt ab jetzt den Namen **aus der Datenbank**, nicht den getippten – sonst läuft die nächste Anfrage ins Leere. Prüfreihe: `npm run pruefe:anmeldung` (gegen den echten Server; `loginLimiter` lässt nur 10 Versuche je 15 Minuten zu, die Reihe braucht 6).
 - **„Zu viele Anfragen" (429) beim Tippen** → Rate-Limits waren 300/15 min global und 120 Schreibvorgänge/min, geteilt pro IP. Jetzt 6000/15 min bzw. 600/min, gezählt **pro Nutzer** (Token, `ipKeyGenerator` als Fallback).
 - **Arbeitsverlust bei 401/429** → Server-Antworten wurden im Sync still verworfen (`console.warn`). Jetzt `assertSaveOk()` (`src/serverSaveError.js`) + **automatischer Wiederholungsversuch** (3 s → 30 s) in `useProjects`/`useProtocols`; Auto-Save-Debounce 400 → 900 ms; `beforeunload`-Warnung bei ungespeichertem Stand.

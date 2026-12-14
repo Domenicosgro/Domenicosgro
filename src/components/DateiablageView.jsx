@@ -1,7 +1,8 @@
 import React, { useState, useEffect, useCallback } from 'react'
 import { ArrowLeft, Folder, FileText, Download, Loader, AlertCircle, X,
-         HardDrive, ChevronRight, Save } from 'lucide-react'
-import { formatDate } from '../utils'
+         HardDrive, ChevronRight, Save, FolderSearch } from 'lucide-react'
+import { formatDate, pfadProblem } from '../utils'
+import OrdnerWaehlen from './OrdnerWaehlen'
 
 const authHeaders = () => {
   const t = typeof localStorage !== 'undefined' ? localStorage.getItem('kp_session_token') : null
@@ -23,14 +24,23 @@ export default function DateiablageView({ project, serverUser, canAdmin, onUpdat
   const [error,       setError]       = useState(null)
   const [downloading, setDownloading] = useState(null)
   const [fsPathDraft, setFsPathDraft] = useState(project.fsPath || '')
+  const [waehlen,     setWaehlen]     = useState(false)
 
-  const load = useCallback(async (targetPath) => {
+  const load = useCallback(async (targetPath, versuch = 0) => {
     setLoading(true)
     setError(null)
     try {
       const q   = targetPath ? `?path=${encodeURIComponent(targetPath)}` : ''
       const res = await fetch(`/api/projects/${project.id}/files${q}`, { headers: authHeaders() })
       const data = await res.json().catch(() => ({}))
+      // Der Projektordner wird erst kurz nach dem Klick zum Server geschickt
+      // (gesammeltes Speichern). Wer gerade einen Ordner gewaehlt hat, bekam
+      // deshalb „Kein Projektordner hinterlegt" zu sehen – also genau die
+      // Meldung, die er eben beseitigt hat. Hier wird kurz nachgefasst.
+      if (!res.ok && versuch < 3 && project.fsPath && /Kein Projektordner hinterlegt/.test(data.error || '')) {
+        await new Promise(r => setTimeout(r, 500 * (versuch + 1)))
+        return load(targetPath, versuch + 1)
+      }
       if (!res.ok) throw new Error(data.error || `Fehler ${res.status}`)
       setRoot(data.root)
       setPath(data.path)
@@ -39,7 +49,7 @@ export default function DateiablageView({ project, serverUser, canAdmin, onUpdat
       setError(e.message)
       setFiles([])
     } finally { setLoading(false) }
-  }, [project.id])
+  }, [project.id, project.fsPath])
 
   useEffect(() => { if (project.fsPath) load(null) ; else setLoading(false) }, [load, project.fsPath])
 
@@ -69,10 +79,16 @@ export default function DateiablageView({ project, serverUser, canAdmin, onUpdat
     return out
   })()
 
-  const saveFsPath = () => {
-    const clean = fsPathDraft.trim().replace(/\/+$/, '')
+  const saveFsPath = (wert = fsPathDraft) => {
+    const clean = String(wert).trim().replace(/\/+$/, '')
+    // Ein Freigabe-Link oder ein Windows-Pfad wurde bisher stumm gespeichert –
+    // und die Ablage blieb danach ohne erkennbaren Grund leer.
+    const problem = pfadProblem(clean)
+    if (problem) { setError(problem); return }
+    setError(null)
+    setFsPathDraft(clean)
+    // Das Neuladen loest der Effekt auf project.fsPath aus, nicht eine Uhr.
     onUpdateProject(project.id, { fsPath: clean })
-    if (clean) setTimeout(() => load(null), 400)
   }
 
   return (
@@ -96,11 +112,26 @@ export default function DateiablageView({ project, serverUser, canAdmin, onUpdat
           <div className="flex gap-2">
             <input className="input flex-1" placeholder="/freigabe/projektordner"
               value={fsPathDraft} onChange={e => setFsPathDraft(e.target.value)} />
-            <button className="btn-primary" onClick={saveFsPath} disabled={fsPathDraft.trim() === (project.fsPath || '')}>
+            {/* Blättern statt tippen: Den Pfad kennt im Zweifel niemand auswendig. */}
+            <button className="btn-secondary flex-shrink-0" onClick={() => setWaehlen(true)}
+                    title="Ordner auf der NAS durchblättern">
+              <FolderSearch size={14} /> Ordner wählen
+            </button>
+            <button className="btn-primary flex-shrink-0" onClick={() => saveFsPath()}
+                    disabled={fsPathDraft.trim() === (project.fsPath || '')}>
               <Save size={14} /> Speichern
             </button>
           </div>
+          <p className="text-[11px] text-gray-400 mt-1.5">
+            Gebraucht wird der Pfad auf der NAS, nicht ein Freigabe-Link aus DSM.
+          </p>
         </div>
+      )}
+
+      {waehlen && (
+        <OrdnerWaehlen projectId={project.id} start={project.fsPath || ''}
+          onWaehlen={(pfad) => { setWaehlen(false); saveFsPath(pfad) }}
+          onClose={() => setWaehlen(false)} />
       )}
 
       {error && (

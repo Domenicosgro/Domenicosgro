@@ -10,6 +10,34 @@ export const uid = () => {
 
 export const today = () => new Date().toISOString().slice(0, 10)
 
+/**
+ * Prüft eine Eingabe für den NAS-Projektordner und sagt, WARUM sie nicht geht.
+ *
+ * Anlass (14.12.2026): In das Feld wurde ein DSM-Freigabe-Link
+ * (https://gofile.me/…) eingetragen. Der wurde stumm gespeichert, und die
+ * Ablage blieb danach ohne erkennbaren Grund leer. Das Tool meldet sich mit
+ * dem eigenen Dienstkonto bei der File Station an und braucht deshalb den
+ * Pfad auf der NAS, nicht einen Link, der fremden Leuten Zugang gibt.
+ *
+ * @returns {string|null} Klartext für die Oberfläche, oder null wenn in Ordnung.
+ */
+export function pfadProblem(eingabe) {
+  const s = String(eingabe || '').trim()
+  if (!s) return null
+  if (/^https?:\/\//i.test(s) || /gofile\.me|quickconnect|synology\.me/i.test(s)) {
+    return 'Das ist ein Freigabe-Link aus DSM, kein Ordnerpfad. Das Tool meldet sich mit dem '
+         + 'eigenen Dienstkonto bei der File Station an und braucht deshalb den Pfad auf der '
+         + 'NAS, z. B. /projekte/1234_Beispiel. Mit \u201eOrdner w\u00e4hlen" findest du ihn, ohne ihn zu kennen.'
+  }
+  if (/^[a-z]:[\\/]/i.test(s) || s.startsWith('\\\\')) {
+    return 'Das ist ein Windows-Pfad. Gebraucht wird der Pfad auf der NAS, z. B. /projekte/1234_Beispiel.'
+  }
+  if (!s.startsWith('/')) {
+    return 'Der Pfad muss mit einem Schr\u00e4gstrich beginnen, z. B. /projekte/1234_Beispiel.'
+  }
+  return null
+}
+
 export const formatDate = (iso) => {
   if (!iso) return ''
   const [y, m, d] = iso.split('-')

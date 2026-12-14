@@ -2058,6 +2058,50 @@ function resolveFsPath(project, reqPath, res) {
   return { root, path: p }
 }
 
+// Ordnerauswahl zum VERKNÜPFEN des Projektordners.
+//
+// Ohne diese Route muss der Pfad von Hand getippt werden, und das geht
+// regelmäßig schief: Wer in DSM einen Freigabe-Link erzeugt
+// (https://gofile.me/…), hält ihn für die Verknüpfung. Das Tool spricht aber
+// mit der File Station und braucht den Pfad, nicht den Link.
+//
+// Ohne `path` kommen die Freigaben der NAS, sonst die Unterordner. Nur für
+// Projektverwalter: Wer den Ordner setzen darf, darf auch sehen, was es gibt.
+// Ohne diese Grenze wäre es ein Verzeichnisbrowser über die ganze NAS für
+// jeden Angemeldeten.
+app.get('/api/projects/:id/ablage-browse', requireAuth, async (req, res) => {
+  const project = getAccessibleProject(req, res)
+  if (!project) return
+  // req.user ist der Benutzername als Zeichenkette, kein Objekt.
+  if (!isProjectManager(project, req.user)) {
+    return res.status(403).json({ error: 'Nur Projekt- oder Systemadministratoren können den Projektordner verknüpfen.' })
+  }
+  if (!fileStation.isConfigured()) {
+    return res.status(400).json({ error: 'Dateiablage nicht konfiguriert – SYNOLOGY_FS_USER/SYNOLOGY_FS_PASS in der docker-compose.yml setzen.' })
+  }
+  try {
+    const roh = String(req.query.path || '').trim().replace(/\/+$/, '')
+    if (!roh) {
+      return res.json({ path: '', parent: null, ordner: await fileStation.listShares(), dateien: 0 })
+    }
+    if (!roh.startsWith('/') || roh.includes('..') || roh.includes('\\') || /[\u0000-\u001f]/.test(roh)) {
+      return res.status(400).json({ error: 'Ungültiger Pfad.' })
+    }
+    const alle   = await fileStation.listFolder(roh)
+    const ordner = alle.filter(e => e.isdir)
+    const tiefe  = roh.split('/').filter(Boolean).length
+    res.json({
+      path: roh,
+      // Auf der Ebene einer Freigabe geht es zurück zur Freigabenliste ('').
+      parent: tiefe <= 1 ? '' : roh.slice(0, roh.lastIndexOf('/')),
+      ordner,
+      dateien: alle.length - ordner.length,
+    })
+  } catch (e) {
+    res.status(502).json({ error: e.message })
+  }
+})
+
 app.get('/api/projects/:id/files', requireAuth, async (req, res) => {
   try {
     const project = getAccessibleProject(req, res)

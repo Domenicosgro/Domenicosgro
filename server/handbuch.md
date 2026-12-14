@@ -996,6 +996,19 @@ Projekt-Dashboard zeigt sie gesammelt.
 mit dem Projekt verknüpft sind — ansehen und herunterladen, nicht hochladen.
 Wer an die Dateien eines Projekts will, findet sie dort.
 
+**Projektordner verknüpfen (einmal je Projekt, Projekt-Admin):** Oben auf
+**„Ordner wählen"** → durch die Freigaben der NAS blättern → am Projektordner
+auf **„übernehmen"**. Fertig. Den Pfad muss niemand auswendig kennen.
+
+> **Nicht der Freigabe-Link.** In DSM erzeugt „Datei freigeben" eine Adresse
+> wie `https://gofile.me/…`. Die gibt fremden Leuten Zugang zu einem Ordner
+> und ist **kein Pfad**. Das Tool meldet sich mit dem eigenen Dienstkonto bei
+> der NAS an und braucht den Pfad, also etwas wie
+> `/projekte/1234_Beispiel`. Wird trotzdem ein Link eingetragen, sagt das
+> Tool jetzt, was fehlt, statt ihn stumm zu übernehmen.
+
+Wer den Pfad kennt, kann ihn auch weiterhin eintippen und speichern.
+
 **BIM-Modell** zeigt ein IFC-Modell im Browser. Zu Stellen im Modell lassen
 sich Issues erfassen, die mit Blickpunkt gespeichert werden und sich aus dem
 Protokoll heraus öffnen lassen.
