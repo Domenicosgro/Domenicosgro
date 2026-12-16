@@ -905,6 +905,14 @@ freigegeben. Mitgenommen wird nur, was im Büro schon für Pins aufbereitet ist.
 > **Aufs Handy kommt sie** über „Handy-App" auf der Startseite: dort den
 > QR-Code für **Baustelle** scannen (nicht den fürs Protokolltool) und die
 > Seite auf den Home-Bildschirm legen.
+>
+> Wer den Weg nicht kennt: im selben Fenster auf **„Schritt für Schritt
+> zeigen"**. Dort läuft ein Handy mit, auf dem genau das passiert, was im Text
+> steht, getrennt für iPhone und Android. Über „Drucken" kommt dieselbe
+> Anleitung als Blatt heraus, für die Bautafel oder zum Mitgeben.
+
+> **Auf dem iPhone geht es nur mit Safari.** Chrome legt dort kein Symbol an.
+> Auf Android ist es umgekehrt Chrome.
 
 ### Einen Mangel auf dem Plan verorten
 

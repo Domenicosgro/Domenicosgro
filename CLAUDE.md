@@ -265,6 +265,7 @@ Domenicosgro/
 │   ├── pruefe-fotoablage.js       # 30 Prüfungen der Fotoablage (ohne NAS)
 │   ├── pruefe-baustelle.js        # 93 Prüfungen der Baustellen-Fassade (ohne NAS, ohne Browser)
 │   ├── pruefe-offline.js          # 42 Prüfungen: Abschrift aufs Gerät, Planseiten, Fehlertext
+│   ├── pruefe-anleitung.js        # 31 Prüfungen: Schritte „App aufs Handy" + Druckblatt
 │   └── pruefe-maengel.js          # 37 Prüfungen des Rückkanals (Mängel und Notizaufgaben)
 │
 └── electron/                      # Desktop-Variante (optional)
@@ -894,6 +895,35 @@ Testlauf ohne NAS und Browser: `npm run pruefe:baustelle` (93 Prüfungen –
 Datensparsamkeit von Projekt- und Planliste, Fenster, Sperrgründe,
 Feld-Weißliste, Fotomischung, Doppelsendung, Anhanggrenzen, Projektgrenze,
 Mängelrechte, Pin-Grenzen, „keine weiteren Routen").
+
+### Anleitung „App aufs Handy" (16.12.2026)
+`src/handyAnleitung.js` (Schritte + Blatt), `src/components/HandyAnleitung.jsx`
+(bewegte Darstellung), Prüflauf `npm run pruefe:anleitung` (31 Prüfungen).
+Erreichbar über „Handy-App" auf der Startseite → „Schritt für Schritt zeigen".
+
+**Die Schritte stehen als Daten, nicht in der Oberfläche.** Dieselbe Folge
+treibt die bewegte Darstellung im Tool UND das Blatt zum Ausdrucken. Zwei
+Fassungen desselben Weges, die auseinanderlaufen, wären schlimmer als gar
+keine Anleitung – der Prüflauf vergleicht beide.
+
+**Gezeichnet, nicht aufgenommen.** Die Menüs von iOS und Android ändern sich
+mit jeder Fassung, ein Video veraltet still. Ein Schema zeigt, WO getippt
+wird, und bleibt richtig, auch wenn der Eintrag eines Tages anders heißt – der
+Text nennt ohnehin beide Namen („App installieren" / „Zum Startbildschirm
+hinzufügen").
+
+Schritt 3 und 4 zeigen **denselben** Schirm, erst der Knopf, dann was er
+öffnet. Zwei verschiedene Bilder hintereinander zerreißen den Zusammenhang.
+
+Die Bewegungen stehen als `kp-hoch`, `kp-auf`, `kp-pop`, `kp-rein` in
+`src/index.css` und sind bei `prefers-reduced-motion` abgeschaltet: Die
+Anleitung soll lesbar sein, nicht beeindrucken.
+
+Zwei Stellen, an denen eine Anleitung fast immer falsch ist, und die der
+Prüflauf deshalb festhält:
+- **Auf dem iPhone nur Safari.** Chrome legt dort kein Symbol an.
+- **Ohne VPN lädt von der Baustelle aus gar nichts.** Steht ganz oben, nicht
+  als Fußnote.
 
 ### Baustelle ohne Netz: die Abschrift auf dem Gerät (16.12.2026)
 `src/baustelle/speicher.js`, Prüflauf `npm run pruefe:offline` (42 Prüfungen).

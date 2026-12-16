@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
-import { X, Smartphone, Loader } from 'lucide-react'
+import { X, Smartphone, Loader, PlayCircle } from 'lucide-react'
 import QRCode from 'qrcode'
+import HandyAnleitung from './HandyAnleitung'
 
 /**
  * QR-Code zur Installation auf dem Smartphone.
@@ -18,6 +19,9 @@ import QRCode from 'qrcode'
 export default function QrInstallModal({ onClose }) {
   const [qrUrl, setQrUrl] = useState(null)
   const [ziel,  setZiel]  = useState('baustelle')
+  // Die ausführliche Anleitung liegt eine Ebene tiefer: Wer den Weg kennt,
+  // scannt und ist fertig; wer ihn nicht kennt, braucht ihn Schritt für Schritt.
+  const [anleitung, setAnleitung] = useState(false)
   const appUrl = ziel === 'baustelle'
     ? `${window.location.origin}/baustelle`
     : window.location.origin
@@ -35,8 +39,10 @@ export default function QrInstallModal({ onClose }) {
   }, [onClose])
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
-      <div className="bg-white w-full max-w-sm border border-gray-200 shadow-2xl" onClick={e => e.stopPropagation()}>
+    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/40 p-4 overflow-y-auto" onClick={onClose}>
+      {/* Auf einem flachen Bildschirm ist der Dialog höher als das Fenster –
+          ohne eigenen Bildlauf wäre der untere Teil nicht erreichbar. */}
+      <div className="bg-white w-full max-w-sm border border-gray-200 shadow-2xl my-auto" onClick={e => e.stopPropagation()}>
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
           <h3 className="font-semibold text-gray-900 flex items-center gap-2">
             <Smartphone size={16} className="text-brand-600" /> App auf dem Handy installieren
@@ -78,9 +84,17 @@ export default function QrInstallModal({ onClose }) {
               Danach startet die App wie eine normale App vom Home-Bildschirm – ideal für Baudokumentation
               und Mängelerfassung mit Foto direkt von der Baustelle.
             </p>
+
+            <button
+              className="btn btn-secondary w-full justify-center py-2 mt-1"
+              onClick={() => setAnleitung(true)}>
+              <PlayCircle size={15} /> Schritt für Schritt zeigen
+            </button>
           </div>
         </div>
       </div>
+
+      {anleitung && <HandyAnleitung ziel={ziel} onClose={() => setAnleitung(false)} />}
     </div>
   )
 }

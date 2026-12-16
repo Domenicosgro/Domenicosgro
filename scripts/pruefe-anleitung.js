@@ -1,0 +1,94 @@
+#!/usr/bin/env node
+/**
+ * Die Anleitung „App aufs Handy".
+ *
+ * Geprüft wird, dass die bewegte Darstellung im Tool und das Blatt zum
+ * Ausdrucken DIESELBEN Schritte zeigen. Zwei Fassungen desselben Weges, die
+ * auseinanderlaufen, wären schlimmer als gar keine Anleitung – deshalb stehen
+ * die Schritte als Daten in src/handyAnleitung.js und nicht in der Oberfläche.
+ *
+ * Dazu die beiden Stellen, an denen eine Anleitung praktisch immer falsch
+ * ist: der Browser (auf dem iPhone geht es nur mit Safari) und die
+ * Voraussetzung (ohne VPN lädt von der Baustelle aus gar nichts).
+ */
+const path = require('path')
+const { pathToFileURL } = require('url')
+
+let gruen = 0, rot = 0
+const pruefe = (name, bedingung, zusatz = '') => {
+  if (bedingung) { gruen++; console.log(`  ok   ${name}`) }
+  else { rot++; console.log(`  FEHL ${name}${zusatz ? ` – ${zusatz}` : ''}`) }
+}
+const gleich = (name, ist, soll) =>
+  pruefe(name, JSON.stringify(ist) === JSON.stringify(soll), `ist ${JSON.stringify(ist)}, soll ${JSON.stringify(soll)}`)
+
+;(async () => {
+  const m = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'handyAnleitung.js')).href)
+  const { SYSTEME, schritteFuer, VORAUSSETZUNGEN, ERSTE_SCHRITTE, WENN_ES_KLEMMT,
+          buildHandyAnleitungHtml } = m
+
+  // ── Die Schrittfolge ───────────────────────────────────────────────────
+  console.log('\nDie Schritte')
+  gleich('zwei Systeme', SYSTEME.map(s => s.id), ['ios', 'android'])
+  const ios = schritteFuer('ios')
+  const android = schritteFuer('android')
+  gleich('iPhone: fuenf Schritte', ios.length, 5)
+  gleich('Android: fuenf Schritte', android.length, 5)
+  pruefe('jeder Schritt hat Titel, Text und ein Bild',
+    [...ios, ...android].every(s => s.titel && s.text && s.bild))
+  // Anfang und Ende sind gleich, nur der Mittelteil nicht - sonst waere es
+  // zweimal dieselbe Anleitung oder zweimal eine andere.
+  gleich('gleicher Anfang', [ios[0].titel, ios[1].titel], [android[0].titel, android[1].titel])
+  gleich('gleiches Ende', ios[4].titel, android[4].titel)
+  pruefe('eigener Mittelteil', ios[2].titel !== android[2].titel && ios[3].titel !== android[3].titel)
+
+  // ── Die beiden Stellen, an denen Anleitungen falsch sind ───────────────
+  console.log('\nWas dranstehen muss')
+  const iosText = ios.map(s => `${s.titel} ${s.text}`).join(' ')
+  const androidText = android.map(s => `${s.titel} ${s.text}`).join(' ')
+  // Auf dem iPhone legt Chrome kein Symbol an - das muss dastehen, sonst
+  // probiert es jemand genau damit.
+  pruefe('iPhone: Safari wird genannt', /Safari/.test(iosText))
+  pruefe('iPhone: der Irrweg Chrome wird genannt', /Chrome/.test(iosText))
+  pruefe('Android: Chrome wird genannt', /Chrome/.test(androidText))
+  // Der Eintrag heisst je nach Fassung anders; beide Namen stehen da.
+  pruefe('Android: beide Namen des Eintrags',
+    /App installieren/.test(androidText) && /Startbildschirm/.test(androidText))
+  pruefe('iPhone: der Eintrag heisst Zum Home-Bildschirm', /Home-Bildschirm/.test(iosText))
+
+  const vorher = VORAUSSETZUNGEN.map(v => `${v.titel} ${v.text}`).join(' ')
+  pruefe('VPN steht in den Voraussetzungen', /VPN/.test(vorher))
+  pruefe('und dass es im Buero ohne geht', /WLAN/.test(vorher))
+
+  const danach = ERSTE_SCHRITTE.map(x => `${x.titel} ${x.text}`).join(' ')
+  pruefe('Plaene mitnehmen steht in den ersten Schritten', /Pl\u00e4ne mitnehmen/.test(danach))
+  const klemmt = WENN_ES_KLEMMT.map(x => `${x.frage} ${x.antwort}`).join(' ')
+  pruefe('die drei haeufigen Faelle stehen drin', WENN_ES_KLEMMT.length >= 3)
+  pruefe('darunter die Abschrift', /Abschrift/.test(klemmt))
+
+  // ── Das Blatt zum Ausdrucken ───────────────────────────────────────────
+  console.log('\nDas Blatt')
+  const html = buildHandyAnleitungHtml({
+    url: 'http://nas.example/baustelle', qrDataUrl: 'data:image/png;base64,AAAA',
+    appName: 'Baustelle', betreiber: 'Beispiel GmbH',
+  })
+  pruefe('ist eine vollstaendige Seite', html.startsWith('<!DOCTYPE html>') && html.includes('</html>'))
+  pruefe('A4 hochkant', /@page\s*\{\s*size:\s*A4 portrait/.test(html))
+  pruefe('die Adresse steht drauf', html.includes('http://nas.example/baustelle'))
+  pruefe('der QR-Code auch', html.includes('data:image/png;base64,AAAA'))
+  pruefe('ohne QR-Code kein leerer Rahmen',
+    !buildHandyAnleitungHtml({ url: 'x', qrDataUrl: null }).includes('<img src="null"'))
+  // Beide Wege auf EINEM Blatt - wer es aushaengt, weiss nicht, wer davorsteht.
+  pruefe('beide Systeme stehen drauf', html.includes('iPhone') && html.includes('Android'))
+  for (const s of ios) pruefe(`Blatt enthaelt: ${s.titel}`, html.includes(s.titel))
+  pruefe('VPN steht auch auf dem Blatt', /VPN/.test(html))
+  pruefe('der Betreiber steht im Fuss', html.includes('Beispiel GmbH'))
+
+  // Spitze Klammern aus der Adresse duerfen das Blatt nicht zerlegen.
+  const boese = buildHandyAnleitungHtml({ url: 'http://x/<script>alert(1)</script>', qrDataUrl: null })
+  pruefe('die Adresse wird entschaerft',
+    !boese.includes('<script>alert(1)</script>') && boese.includes('&lt;script&gt;'))
+
+  console.log(`\n${gruen} gruen, ${rot} rot`)
+  process.exit(rot ? 1 : 0)
+})().catch(e => { console.error(e); process.exit(1) })

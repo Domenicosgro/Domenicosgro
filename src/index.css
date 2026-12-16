@@ -187,6 +187,27 @@ table.print-sheet,
 .print-sheet > tbody > tr > td { display: block; }
 .print-sheet > tfoot           { display: none; }
 
+/* ── Bewegte Anleitung (HandyAnleitung.jsx) ───────────────
+   Nur hier gebraucht: ein Blatt, das von unten hereinfährt, ein Menü, das
+   aufklappt, ein Symbol, das aufpoppt. Wer Bewegung abgestellt hat, bekommt
+   dasselbe Bild ohne Fahrt – die Anleitung soll lesbar bleiben, nicht
+   beeindrucken. */
+@keyframes kp-hoch   { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes kp-auf    { from { opacity: 0; transform: scale(.9) translateY(-6px); }
+                       to   { opacity: 1; transform: scale(1) translateY(0); } }
+@keyframes kp-pop    { 0% { opacity: 0; transform: scale(.4); }
+                       70% { opacity: 1; transform: scale(1.12); }
+                       100% { opacity: 1; transform: scale(1); } }
+@keyframes kp-rein   { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+.kp-hoch { animation: kp-hoch .45s ease-out both; }
+.kp-auf  { animation: kp-auf  .3s  ease-out both; }
+.kp-pop  { animation: kp-pop  .5s  ease-out both; }
+.kp-rein { animation: kp-rein .35s ease-out both; }
+
+@media (prefers-reduced-motion: reduce) {
+  .kp-hoch, .kp-auf, .kp-pop, .kp-rein { animation: none; }
+}
+
 /* ── Print ───────────────────────────────────────────────── */
 @media print {
   @page { size: A4; margin: 12mm 12mm 20mm 12mm; }

@@ -25,7 +25,8 @@
     "pruefe:planmarker": "node scripts/pruefe-planmarker.js",
     "pruefe:excel": "node scripts/pruefe-excel.js",
     "pruefe:mangelanzeige": "node scripts/pruefe-mangelanzeige.js",
-    "pruefe:offline": "node scripts/pruefe-offline.js"
+    "pruefe:offline": "node scripts/pruefe-offline.js",
+    "pruefe:anleitung": "node scripts/pruefe-anleitung.js"
   },
   "dependencies": {
     "@azure/msal-node": "^5.2.2",
