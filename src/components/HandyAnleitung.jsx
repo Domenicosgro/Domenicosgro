@@ -33,7 +33,35 @@ function erkanntesSystem() {
        : 'ios'
 }
 
+/**
+ * Die Huelle fuer den Dialog. Derselbe Inhalt steht in der Lernplattform
+ * ohne Dialog – deshalb liegt er in AnleitungInhalt und nicht hier.
+ */
 export default function HandyAnleitung({ onClose, ziel = 'baustelle' }) {
+  useEffect(() => {
+    const h = (e) => { if (e.key === 'Escape') onClose() }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [onClose])
+
+  return (
+    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/50 p-4 overflow-y-auto" onClick={onClose}>
+      <div className="bg-white w-full max-w-4xl border border-gray-200 shadow-2xl my-4" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+          <h3 className="font-semibold text-gray-900 flex items-center gap-2">
+            <Smartphone size={16} className="text-brand-600" />
+            {(ziel === 'baustelle' ? brand.appNameSite : brand.appName)} aufs Handy
+          </h3>
+          <button className="btn-ghost p-1" onClick={onClose}><X size={16} /></button>
+        </div>
+        <AnleitungInhalt ziel={ziel} />
+      </div>
+    </div>
+  )
+}
+
+/** Der Inhalt selbst – im Dialog und in der Lernplattform derselbe. */
+export function AnleitungInhalt({ ziel = 'baustelle' }) {
   const [system,  setSystem]  = useState(erkanntesSystem)
   const [schritt, setSchritt] = useState(0)
   const [laeuft,  setLaeuft]  = useState(true)
@@ -58,33 +86,17 @@ export default function HandyAnleitung({ onClose, ziel = 'baustelle' }) {
     return () => clearTimeout(t)
   }, [laeuft, schritt, schritte.length])
 
-  useEffect(() => {
-    const h = (e) => { if (e.key === 'Escape') onClose() }
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [onClose])
-
   const jetzt = schritte[schritt] || schritte[0]
 
   return (
-    <div className="fixed inset-0 z-[70] flex items-start justify-center bg-black/50 p-4 overflow-y-auto" onClick={onClose}>
-      <div className="bg-white w-full max-w-4xl border border-gray-200 shadow-2xl my-4" onClick={e => e.stopPropagation()}>
-
-        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
-          <h3 className="font-semibold text-gray-900 flex items-center gap-2">
-            <Smartphone size={16} className="text-brand-600" /> {appName} aufs Handy
-          </h3>
-          <div className="flex items-center gap-1">
-            <button
-              className="btn btn-secondary px-3 py-1.5 text-xs"
-              onClick={() => druckeHandyAnleitung({ url, qrDataUrl: qrUrl, appName, betreiber: brand.nameLong })}>
-              <Printer size={14} /> Drucken
-            </button>
-            <button className="btn-ghost p-1" onClick={onClose}><X size={16} /></button>
-          </div>
-        </div>
-
-        <div className="p-5 space-y-5">
+    <div className="p-5 space-y-5">
+      <div className="flex justify-end -mb-2">
+        <button
+          className="btn btn-secondary px-3 py-1.5 text-xs"
+          onClick={() => druckeHandyAnleitung({ url, qrDataUrl: qrUrl, appName, betreiber: brand.nameLong })}>
+          <Printer size={14} /> Als Blatt drucken
+        </button>
+      </div>
 
           {/* Vorher */}
           <div className="bg-amber-50 border border-amber-200 p-3 space-y-2">
@@ -183,8 +195,6 @@ export default function HandyAnleitung({ onClose, ziel = 'baustelle' }) {
             </div>
           </div>
         </div>
-      </div>
-    </div>
   )
 }
 

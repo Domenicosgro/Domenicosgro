@@ -906,8 +906,9 @@ freigegeben. Mitgenommen wird nur, was im Büro schon für Pins aufbereitet ist.
 > QR-Code für **Baustelle** scannen (nicht den fürs Protokolltool) und die
 > Seite auf den Home-Bildschirm legen.
 >
-> Wer den Weg nicht kennt: im selben Fenster auf **„Schritt für Schritt
-> zeigen"**. Dort läuft ein Handy mit, auf dem genau das passiert, was im Text
+> Wer den Weg nicht kennt: in der **Lernplattform** steht die Anleitung
+> „Die App aufs Handy holen", oder im selben Fenster auf **„Schritt für
+> Schritt zeigen"**. Dort läuft ein Handy mit, auf dem genau das passiert, was im Text
 > steht, getrennt für iPhone und Android. Über „Drucken" kommt dieselbe
 > Anleitung als Blatt heraus, für die Bautafel oder zum Mitgeben.
 

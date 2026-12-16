@@ -899,7 +899,19 @@ Mängelrechte, Pin-Grenzen, „keine weiteren Routen").
 ### Anleitung „App aufs Handy" (16.12.2026)
 `src/handyAnleitung.js` (Schritte + Blatt), `src/components/HandyAnleitung.jsx`
 (bewegte Darstellung), Prüflauf `npm run pruefe:anleitung` (31 Prüfungen).
-Erreichbar über „Handy-App" auf der Startseite → „Schritt für Schritt zeigen".
+Erreichbar an zwei Stellen: „Handy-App" auf der Startseite → „Schritt für
+Schritt zeigen", und als **mitgelieferte Anleitung in der Lernplattform**
+(`src/lernInhalte.js`), dort als Vorauswahl ganz oben.
+
+**Mitgeliefert heißt: kein Datensatz.** Die Lernplattform hält sonst
+hochgeladene Videos. Anleitungen gehören zum Programm, werden mit ihm geändert
+und lassen sich nicht bearbeiten oder löschen. Ihre Kennung trägt die Vorsilbe
+`anleitung:`, damit sie nie mit der eines Videos zusammenfällt. Ein Video
+würde hier still veralten – es sieht noch richtig aus, wenn der Knopf längst
+woanders sitzt.
+
+Der Inhalt liegt in `AnleitungInhalt`, die Dialoghülle in `HandyAnleitung`:
+dieselbe Darstellung im Dialog und in der Lernplattform, ohne Zweitfassung.
 
 **Die Schritte stehen als Daten, nicht in der Oberfläche.** Dieselbe Folge
 treibt die bewegte Darstellung im Tool UND das Blatt zum Ausdrucken. Zwei

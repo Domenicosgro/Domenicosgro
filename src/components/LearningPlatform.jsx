@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { ArrowLeft, GraduationCap, Plus, Play, Upload, Loader, X, Pencil,
-         Trash2, Film, AlertCircle, FolderOpen, ChevronRight } from 'lucide-react'
+         Trash2, Film, AlertCircle, FolderOpen, ChevronRight, Smartphone } from 'lucide-react'
+import { lernListe } from '../lernInhalte'
+import { AnleitungInhalt } from './HandyAnleitung'
 
 const isServer = typeof window !== 'undefined' && !!window.__SERVER_MODE__
 
@@ -170,8 +172,10 @@ export default function LearningPlatform({ serverUser, onBack }) {
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || `Fehler ${res.status}`)
       const data = await res.json()
       setVideos(data)
-      setSelected(prev => prev ? data.find(v => v.id === prev.id) || data.find(v => v.hasFile) || null
-                               : data.find(v => v.hasFile) || data[0] || null)
+      // Die mitgelieferten Anleitungen stehen oben und sind die Vorauswahl:
+      // Wer die Lernplattform öffnet, will wissen, wie das Programm geht.
+      const alle = lernListe(data)
+      setSelected(prev => (prev ? alle.find(v => v.id === prev.id) : null) || alle[0] || null)
     } catch (e) {
       setError(`Videos konnten nicht geladen werden: ${e.message}`)
     } finally {
@@ -182,15 +186,16 @@ export default function LearningPlatform({ serverUser, onBack }) {
   useEffect(() => { fetchVideos() }, [fetchVideos])
 
   // Kategorien (sortiert) + Gruppierung
-  const categories = useMemo(() => {
-    const set = new Set(videos.map(v => v.category || 'Allgemein'))
-    return Array.from(set).sort((a, b) => a.localeCompare(b, 'de'))
-  }, [videos])
+  const alle = useMemo(() => lernListe(videos), [videos])
 
-  const visibleVideos = useMemo(() => {
-    const list = activeCat ? videos.filter(v => (v.category || 'Allgemein') === activeCat) : videos
-    return list
-  }, [videos, activeCat])
+  const categories = useMemo(() => {
+    const set = new Set(alle.map(v => v.category || 'Allgemein'))
+    return Array.from(set).sort((a, b) => a.localeCompare(b, 'de'))
+  }, [alle])
+
+  const visibleVideos = useMemo(
+    () => (activeCat ? alle.filter(v => (v.category || 'Allgemein') === activeCat) : alle),
+    [alle, activeCat])
 
   const handleDelete = async (video) => {
     if (!window.confirm(`Video „${video.title}" wirklich löschen?`)) return
@@ -233,7 +238,7 @@ export default function LearningPlatform({ serverUser, onBack }) {
               <GraduationCap size={24} className="text-brand-600" /> Learning-Plattform
             </h1>
             <p className="text-sm text-gray-500 mt-0.5">
-              Schulungsvideos zur richtigen Nutzung des Programms
+              Anleitungen und Schulungsvideos zur richtigen Nutzung des Programms
               {videos.length > 0 && ` · ${videos.length} Video${videos.length !== 1 ? 's' : ''}`}
             </p>
           </div>
@@ -256,19 +261,29 @@ export default function LearningPlatform({ serverUser, onBack }) {
         <div className="card p-12 text-center text-gray-400 text-sm">
           <Loader size={24} className="animate-spin mx-auto mb-2 text-brand-400" /> Videos werden geladen…
         </div>
-      ) : videos.length === 0 ? (
+      ) : alle.length === 0 ? (
         <div className="card p-12 text-center text-gray-500">
           <Film size={40} className="mx-auto text-gray-300 mb-3" />
           <p className="text-sm font-medium">Noch keine Schulungsvideos vorhanden.</p>
-          {isAdmin
-            ? <p className="text-xs text-gray-400 mt-1">Lade das erste Video über „Video hinzufügen" hoch.</p>
-            : <p className="text-xs text-gray-400 mt-1">Sobald ein Administrator Videos hochlädt, erscheinen sie hier.</p>}
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
           {/* Player */}
           <div className="lg:col-span-2 space-y-3">
-            {selected && selected.hasFile ? (
+            {selected?.mitgeliefert ? (
+              /* Eine mitgelieferte Anleitung – kein Video, sondern der
+                 Vorgang selbst, der im Tool mitläuft. */
+              <div className="card">
+                <div className="px-5 pt-4">
+                  <span className="badge-blue text-xs mb-1 inline-block">{selected.category}</span>
+                  <h2 className="text-lg font-semibold text-night">{selected.title}</h2>
+                  {selected.description && (
+                    <p className="text-sm text-gray-600 mt-2">{selected.description}</p>
+                  )}
+                </div>
+                <AnleitungInhalt ziel="baustelle" />
+              </div>
+            ) : selected && selected.hasFile ? (
               <>
                 <div className="bg-black overflow-hidden border border-gray-200">
                   <video
@@ -284,7 +299,7 @@ export default function LearningPlatform({ serverUser, onBack }) {
                       <span className="badge-blue text-xs mb-1 inline-block">{selected.category || 'Allgemein'}</span>
                       <h2 className="text-lg font-semibold text-night">{selected.title}</h2>
                     </div>
-                    {isAdmin && (
+                    {isAdmin && !selected.mitgeliefert && (
                       <div className="flex gap-1 flex-shrink-0">
                         <button className="btn-ghost p-1.5 text-gray-400 hover:text-brand-600" title="Bearbeiten"
                           onClick={() => setModal({ video: selected })}><Pencil size={15} /></button>
@@ -345,12 +360,15 @@ export default function LearningPlatform({ serverUser, onBack }) {
                     className={`w-full text-left px-3 py-2.5 flex items-start gap-2.5 transition-colors group ${active ? 'bg-brand-50' : 'hover:bg-gray-50'}`}
                   >
                     <span className={`flex-shrink-0 mt-0.5 w-9 h-9 flex items-center justify-center ${active ? 'bg-brand-600 text-white' : 'bg-gray-100 text-gray-400 group-hover:text-brand-600'}`}>
-                      {v.hasFile ? <Play size={15} /> : <Film size={15} />}
+                      {v.mitgeliefert ? <Smartphone size={15} /> : v.hasFile ? <Play size={15} /> : <Film size={15} />}
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className={`block text-sm font-medium truncate ${active ? 'text-brand-700' : 'text-gray-800'}`}>{v.title}</span>
                       <span className="block text-xs text-gray-400 truncate">
-                        {v.category || 'Allgemein'}{v.hasFile ? '' : ' · keine Datei'}
+                        {v.category || 'Allgemein'}
+                        {v.mitgeliefert
+                          ? ` · Anleitung${v.dauer ? `, ${v.dauer}` : ''}`
+                          : v.hasFile ? '' : ' · keine Datei'}
                       </span>
                     </span>
                     {active && <ChevronRight size={14} className="text-brand-500 flex-shrink-0 mt-1.5" />}
