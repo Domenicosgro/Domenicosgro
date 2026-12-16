@@ -11,6 +11,20 @@
 // Sie lassen sich nicht bearbeiten und nicht löschen – sie sind Teil des
 // Programms, nicht Inhalt der Datenbank.
 
+import { ANLEITUNGEN } from './anleitungen.js'
+
+// Die Anleitungen mit Programmfenster stehen in src/anleitungen.js, weil dort
+// auch ihre Schrittfolge liegt. Sie hier noch einmal aufzuzählen hieße, zwei
+// Listen zu pflegen – und irgendwann stünde eine Anleitung in der Plattform,
+// die es nicht gibt, oder umgekehrt.
+const AUS_ANLEITUNGEN = Object.values(ANLEITUNGEN).map(a => ({
+  id: a.id,
+  titel: a.titel,
+  kategorie: a.kategorie,
+  beschreibung: a.beschreibung,
+  dauer: a.dauer,
+}))
+
 export const MITGELIEFERT = [
   {
     id: 'anleitung:handy',
@@ -23,6 +37,7 @@ export const MITGELIEFERT = [
       + 'Mitgeben an jemanden, der neu anfängt.',
     dauer: '2 Minuten',
   },
+  ...AUS_ANLEITUNGEN,
 ]
 
 /** Gehört diese Kennung zu einer mitgelieferten Anleitung? */

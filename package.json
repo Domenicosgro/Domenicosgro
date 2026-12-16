@@ -26,7 +26,8 @@
     "pruefe:excel": "node scripts/pruefe-excel.js",
     "pruefe:mangelanzeige": "node scripts/pruefe-mangelanzeige.js",
     "pruefe:offline": "node scripts/pruefe-offline.js",
-    "pruefe:anleitung": "node scripts/pruefe-anleitung.js"
+    "pruefe:anleitung": "node scripts/pruefe-anleitung.js",
+    "pruefe:lernen": "node scripts/pruefe-lernen.js"
   },
   "dependencies": {
     "@azure/msal-node": "^5.2.2",

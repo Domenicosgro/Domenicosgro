@@ -265,7 +265,9 @@ Domenicosgro/
 │   ├── pruefe-fotoablage.js       # 30 Prüfungen der Fotoablage (ohne NAS)
 │   ├── pruefe-baustelle.js        # 93 Prüfungen der Baustellen-Fassade (ohne NAS, ohne Browser)
 │   ├── pruefe-offline.js          # 42 Prüfungen: Abschrift aufs Gerät, Planseiten, Fehlertext
-│   ├── pruefe-anleitung.js        # 52 Prüfungen: „App aufs Handy", Druckblatt, Hinweis-Empfänger
+│   ├── pruefe-anleitung.js        # 53 Prüfungen: „App aufs Handy", Druckblatt, Hinweis-Empfänger
+│   ├── pruefe-lernen.js          # 124 Prüfungen: die mitgelieferten Anleitungen UND ihre
+│   │                             #   Übereinstimmung mit dem Handbuch (= dem KI-Assistenten)
 │   └── pruefe-maengel.js          # 37 Prüfungen des Rückkanals (Mängel und Notizaufgaben)
 │
 └── electron/                      # Desktop-Variante (optional)
@@ -926,7 +928,7 @@ erneut dorthin).
 
 ### Anleitung „App aufs Handy" (16.12.2026)
 `src/handyAnleitung.js` (Schritte + Blatt), `src/components/HandyAnleitung.jsx`
-(bewegte Darstellung), Prüflauf `npm run pruefe:anleitung` (31 Prüfungen).
+(bewegte Darstellung), Prüflauf `npm run pruefe:anleitung` (53 Prüfungen).
 Erreichbar an zwei Stellen: „Handy-App" auf der Startseite → „Schritt für
 Schritt zeigen", und als **mitgelieferte Anleitung in der Lernplattform**
 (`src/lernInhalte.js`), dort als Vorauswahl ganz oben.
@@ -964,6 +966,66 @@ Prüflauf deshalb festhält:
 - **Auf dem iPhone nur Safari.** Chrome legt dort kein Symbol an.
 - **Ohne VPN lädt von der Baustelle aus gar nichts.** Steht ganz oben, nicht
   als Fußnote.
+
+### Vier weitere Anleitungen in der Lernumgebung (16.12.2026)
+`src/anleitungen.js` (Schritte + Blatt), `src/components/AnleitungSpieler.jsx`
+(Programmfenster + 24 Schirme), Prüflauf `npm run pruefe:lernen` (124 Prüfungen).
+
+Neben „Die App aufs Handy holen" stehen jetzt:
+
+| Kennung | Kategorie |
+|---|---|
+| `anleitung:mangel` – Einen Mangel aufnehmen und verorten | Baustelle |
+| `anleitung:maengelliste` – Mängelliste erzeugen und die Firma anschreiben | Baustelle |
+| `anleitung:fortschreiben` – Ein Protokoll fortschreiben | Protokolle |
+| `anleitung:fremdprotokoll` – Ein fremdes Protokoll einbinden | Protokolle |
+
+Die Handy-Anleitung hat ein mitlaufendes **Telefon** (`HandyAnleitung.jsx`),
+diese vier ein mitlaufendes **Programmfenster** (`AnleitungSpieler.jsx`). Die
+Liste in `src/lernInhalte.js` entsteht aus `ANLEITUNGEN`, nicht aus einer
+zweiten Aufzählung: Zwei Listen hießen, dass irgendwann eine Anleitung in der
+Plattform steht, die es nicht gibt.
+
+**Der Kern: Übereinstimmung mit dem KI-Assistenten.** Der Assistent beantwortet
+Bedienfragen aus `server/handbuch.md`. Sagt eine Anleitung etwas anderes, ist
+eines von beidem falsch, und niemand weiß welches. Jede Anleitung trägt deshalb
+zwei Felder, die der Prüflauf nachrechnet:
+
+- `handbuch`: die Abschnitte, auf denen sie beruht. Jeder muss im Handbuch
+  wirklich stehen, zerlegt wie in `server/kontext.js` (nach `##` und `###`).
+- `knoepfe`: die Knopfbeschriftungen aus dem Text. Jede muss im Handbuch
+  **und** im Quelltext der Oberfläche stehen. Wird ein Knopf umbenannt, fällt
+  der Prüflauf um, statt dass Anleitung, Handbuch und Programm auseinanderlaufen.
+  Die Anleitungsdateien selbst sind von dieser Suche ausgenommen – ein Schema,
+  das sich selbst bestätigt, prüft nichts.
+
+Dazu prüft der Lauf mit **derselben Suche, die der Assistent benutzt**, ob zu
+einer Frage auch wirklich der richtige Abschnitt herauskommt.
+
+**Was dabei herauskam** (drei Fehler, die vorher niemand sehen konnte):
+
+1. **Zwei Kapitel waren für den Assistenten unsichtbar.** `BUDGET_HANDBUCH` ist
+   3000 Zeichen; ein längerer Abschnitt wird beim Einsetzen übersprungen.
+   „Ein fremdes Protokoll einbinden" (4302) gewann die Bewertung mit Abstand
+   und fiel danach still heraus – der Assistent sagte „weiß ich nicht" zum
+   ausführlichsten Kapitel des Handbuchs. Dasselbe bei „Auf der Baustelle: die
+   Handy-Oberfläche" (4751). Beide sind jetzt in Abschnitte geteilt, und der
+   Prüflauf hält fest, dass kein Abschnitt mehr über dem Budget liegt.
+
+2. **Abdeckung schlägt Punktzahl.** Auf „Wie schicke ich einen Hinweis auf ein
+   neues Thema in der Lernumgebung?" gewann „Neues Protokoll anlegen" – mit dem
+   einzigen Wort „neues". Ein Wort in der Überschrift qualifiziert einen
+   Abschnitt allein und wiegt doppelt. `handbuchTeile()` sortiert jetzt zuerst
+   nach der Zahl getroffener Wörter, dann nach Punkten; ein Fachwort zählt dabei
+   wie zwei, damit „Protokollkette" weiter seinen einen Abschnitt holt.
+
+3. **Zwei veraltete Stellen im Handbuch.** „Mängel sind am Handy nicht dabei"
+   (sind sie seit dem 13.12.) und „Plan aus Ablage" (heißt seit dem 15.12.
+   „Pläne wählen"). Beides hätte der Assistent so weitergesagt.
+
+Der Abschnitt „Learning-Plattform" im Handbuch nennt jetzt alle fünf
+Anleitungen – sonst antwortet der Assistent „Schulungsvideos", während in der
+Lernumgebung fünf Anleitungen stehen.
 
 ### Baustelle ohne Netz: die Abschrift auf dem Gerät (16.12.2026)
 `src/baustelle/speicher.js`, Prüflauf `npm run pruefe:offline` (42 Prüfungen).

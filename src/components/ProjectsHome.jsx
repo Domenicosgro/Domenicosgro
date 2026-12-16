@@ -558,9 +558,9 @@ export default function ProjectsHome({ projects, protocols, onCreate, onUpdate, 
                 <span className="text-brand-600 group-hover:text-brand-700 transition-colors flex-shrink-0"><GraduationCap size={20} /></span>
                 <h3 className="font-semibold text-sm text-gray-900 group-hover:text-brand-700 transition-colors truncate">Learning-Plattform</h3>
               </div>
-              <p className="text-xs text-gray-500 line-clamp-3">Schulungsvideos zur richtigen Nutzung des Programms</p>
+              <p className="text-xs text-gray-500 line-clamp-3">Mitgelieferte Anleitungen und Schulungsvideos zur richtigen Nutzung des Programms</p>
               <div className="flex gap-4 mt-auto pt-2">
-                <span className="text-xs text-gray-400 italic">Videos ansehen &amp; lernen</span>
+                <span className="text-xs text-gray-400 italic">Anleitungen &amp; Videos ansehen</span>
               </div>
             </button>
 

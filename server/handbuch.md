@@ -61,7 +61,7 @@ jederzeit wieder hinzufügen. Gelöscht wird dabei nichts.
 | **Kontaktdatenbank** | alle Projektkontakte auf einen Blick, projektübergreifend |
 | **Projektdatenbank** | die zentralen Projektstammdaten: Nummer, Kürzel, Leistungsphasen, Verträge. **Neue Projekte legt ein Admin an**, pflegen darf die Daten danach jeder, der das Projekt sehen darf |
 | **Mitarbeiter & Projektteams** | die eigene Organisation pflegen (nur Admin) |
-| **Learning-Plattform** | Schulungsvideos zur Nutzung des Programms |
+| **Learning-Plattform** | mitgelieferte Anleitungen zum Programm und hochgeladene Schulungsvideos |
 | **Administration** | Benutzer, E-Mail-Vorlagen, Backup, Server-Einstellungen (nur Admin) |
 
 ### Favoriten setzen (Stern)
@@ -268,6 +268,8 @@ Zwei Dinge, die nicht gehen:
 Die Punktnummern und Termine stammen aus dem Dokument, nicht aus der
 KI-Auswertung. Lesen Sie sie trotzdem gegen, bevor Sie übernehmen.
 
+### Fremdprotokoll: einzelne Punkte übernehmen
+
 **Einzelne Punkte zu Ihren machen.** An jedem fremden Punkt stehen zwei kleine
 Knöpfe: **als Punkt** und **als Maßnahme**. Meistens sind von einem fremden
 Protokoll nur zwei oder drei Punkte für Sie wichtig; der Rest bleibt im
@@ -277,6 +279,8 @@ Was Sie übernehmen, wird ein ganz normaler eigener Punkt beziehungsweise eine
 eigene Maßnahme, mit einer Zeile dazu, woher es stammt: „Quelle: Protokoll der
 TGA-Besprechung Nr. 12 vom 02.12.2026, Pkt. 4.2". Der fremde Punkt bekommt ein
 grünes **✓ übernommen**, damit Sie ihn nicht zweimal holen.
+
+### Fremdprotokoll: Folgeausgaben als Reihe
 
 **Folgeausgaben kommen darunter.** Die TGA-Besprechung tagt alle zwei Wochen,
 und beim nächsten Mal kommt Nr. 13. Damit die Ausgaben zusammenbleiben, steht
@@ -303,6 +307,8 @@ Reihe – die vorhandenen Punkte rücken eine Ebene ein und bleiben erhalten.
 Protokoll kommt als Datei; manches wird abgetippt oder aus einer Mail
 eingefügt. Am Punkt steht dafür ein kleiner Knopf **Als Fremdprotokoll
 kennzeichnen**. Derselbe Knopf nimmt die Kennzeichnung wieder zurück.
+
+### Fremdprotokoll: nicht mitdrucken
 
 **Nicht mitdrucken.** Am Fremdprotokoll steht ein Auge. Damit blenden Sie den
 ganzen Abschnitt aus dem Ausdruck aus – im PDF, im Word-Export und in der
@@ -833,8 +839,9 @@ steht ein Haken, sobald die Originale im Projektordner liegen.
 
 Für das Handy gibt es eine **eigene, schlanke Oberfläche** unter `/baustelle`.
 Sie kann genau das, was auf der Baustelle gebraucht wird: Projekt wählen,
-Tagesbericht schreiben, fotografieren. Protokolle, Mängel, Kontakte, Nachträge
-und die Dateiablage sind dort nicht dabei — die bleiben am Rechner.
+Tagesbericht schreiben, fotografieren, Mängel erfassen und auf dem Plan
+verorten. Protokolle, Kontakte, Nachträge und die Dateiablage sind dort nicht
+dabei — die bleiben am Rechner.
 
 Sie lädt ein Zwanzigstel des Protokolltools und lässt sich wie eine eigene App
 auf den Home-Bildschirm legen (im Browser „Zur Startseite hinzufügen"). Oben
@@ -864,6 +871,8 @@ Oben gibt es zwei Reiter: **Berichte** und **Mangelverfolgung**.
 > Büro sie eingetragen hat. Und **abnehmen kann man am Handy nicht**: behoben
 > meldet die Baustelle, abgenommen erklärt das Büro.
 
+### Auf der Baustelle: ohne Netz arbeiten
+
 **Ohne Netz:** Der Bericht wird zuerst auf dem Gerät gespeichert und gesendet,
 sobald wieder Verbindung besteht — von selbst, oder über „Senden" im Streifen
 oben. Ein angefangener Bericht übersteht dabei auch das Schließen der App.
@@ -879,6 +888,8 @@ Abschrift vom Gerät · Stand von heute, 08:14 Uhr
 Diese Zeile ist wichtig: Was dort steht, ist der Stand von damals. Ein Mangel,
 den das Büro vor einer Stunde geschlossen hat, steht in der Abschrift noch
 offen. Sobald wieder Netz da ist, verschwindet die Zeile von selbst.
+
+### Auf der Baustelle: Pläne mitnehmen
 
 **Pläne mitnehmen.** In der Mangelverfolgung steht über der Liste, wie viele
 Planseiten auf dem Gerät liegen. **Einmal im Büro auf „Pläne mitnehmen"** —
@@ -902,15 +913,11 @@ freigegeben. Mitgenommen wird nur, was im Büro schon für Pins aufbereitet ist.
 > dass man sie — falls das einmal gewünscht ist — getrennt vom übrigen Tool
 > zugänglich machen könnte.
 
+### Auf der Baustelle: die App aufs Handy holen
+
 > **Aufs Handy kommt sie** über „Handy-App" auf der Startseite: dort den
 > QR-Code für **Baustelle** scannen (nicht den fürs Protokolltool) und die
 > Seite auf den Home-Bildschirm legen.
->
-> **Als Administrator** kannst du in der Lernplattform auf einen Hinweis
-> aufmerksam machen: Eintrag wählen, „Hinweis verschicken", Kolleginnen und
-> Kollegen anhaken, fertig. Sie bekommen eine Mail mit einem Link, der direkt
-> in die Lernumgebung führt. Wer keine E-Mail-Adresse hinterlegt hat, steht
-> im Fenster mit Namen da – nachtragen in der Benutzerverwaltung.
 
 > Wer den Weg nicht kennt: in der **Lernplattform** steht die Anleitung
 > „Die App aufs Handy holen", oder im selben Fenster auf **„Schritt für
@@ -945,8 +952,8 @@ bei Plänen, die vorher hochgeladen wurden, steht im Mangel die Schaltfläche
 ### Einen Plan aus der Projektablage holen
 
 Der Plan liegt meistens längst im Projektordner auf der NAS. Ihn ein zweites
-Mal hochzuladen ist unnötig: In der Mangelverfolgung steht oben **„Plan aus
-Ablage"**, in der Planverwaltung der Knopf **„Ablage"**. Es öffnet sich der
+Mal hochzuladen ist unnötig: In der Mangelverfolgung steht oben **„Pläne
+wählen"**, in der Planverwaltung der Knopf **„Ablage"**. Es öffnet sich der
 Projektordner, durchblättern, PDF oder Bild antippen, Titel prüfen,
 **„Plan übernehmen"**. Die Seiten werden gleich aufbereitet, danach lässt sich
 darauf pinnen.
@@ -1191,8 +1198,48 @@ nicht hier, sondern im Dashboard.
 
 ## Learning-Plattform
 
-Schulungsvideos zur Nutzung des Programms, über die Kachel auf der Startseite
-erreichbar.
+Über die Kachel auf der Startseite. Dort stehen zweierlei Dinge nebeneinander:
+**mitgelieferte Anleitungen**, die zum Programm gehören, und **Schulungsvideos**,
+die jemand hochgeladen hat.
+
+Die Anleitungen zeigen statt zu beschreiben: Neben den Schritten läuft ein
+Programmfenster (bei der Handy-Anleitung ein Telefon) mit, in dem genau das
+passiert, was im Text daneben steht. Links lässt sich jeder Schritt einzeln
+anwählen, der Lauf anhalten, und über **„Als Blatt drucken"** kommt dieselbe
+Anleitung auf Papier — für die Bautafel oder zum Mitgeben an jemanden, der neu
+anfängt.
+
+Mitgeliefert sind zurzeit fünf:
+
+| Anleitung | Kategorie | Worum es geht |
+|---|---|---|
+| **Die App aufs Handy holen** | Baustelle | QR-Code scannen, anmelden, Symbol auf den Home-Bildschirm legen — getrennt für iPhone und Android |
+| **Einen Mangel aufnehmen und verorten** | Baustelle | Pläne aus dem Projektordner holen, Mangel erfassen, Pin setzen, ins Protokoll übernehmen |
+| **Mängelliste erzeugen und die Firma anschreiben** | Baustelle | Umfang und Gliederung, Planausschnitte, Planübersicht, Excel und die Mängelanzeige |
+| **Ein Protokoll fortschreiben** | Protokolle | Vorgänger verknüpfen, offene Punkte laufen mit, „Freimelden statt löschen", Gesamtprotokoll |
+| **Ein fremdes Protokoll einbinden** | Protokolle | PDF einlesen, Punkte erkennen, als gekennzeichneten Abschnitt einhängen, einzelne Punkte übernehmen |
+
+Warum gezeichnet und nicht als Bildschirmaufnahme: Eine Aufnahme veraltet
+still. Sie sieht noch richtig aus, wenn der Knopf längst woanders sitzt, und
+niemand merkt es, bis jemand danebensteht. Eine mitgelieferte Anleitung wird
+mit dem Programm zusammen geändert und ist nie älter als die Fassung, in der
+sie läuft. Deshalb lassen sich diese Einträge auch **nicht bearbeiten und nicht
+löschen** — sie sind Teil des Programms, nicht Inhalt der Datenbank.
+Hochgeladene Videos dagegen kann ein Administrator ändern und entfernen.
+
+> **Was hier steht, muss mit dem Assistenten übereinstimmen.** Die Anleitungen
+> beruhen auf den Abschnitten dieses Handbuchs, und der Assistent antwortet aus
+> denselben Abschnitten. Eine Prüfung sieht nach, dass jeder genannte
+> Knopfname wirklich im Handbuch **und** in der Oberfläche steht — wird ein
+> Knopf umbenannt, fällt sie um, statt dass Anleitung, Handbuch und Programm
+> still auseinanderlaufen.
+
+**Hinweis verschicken (nur Admin).** Ist etwas neu eingestellt, lässt sich
+darauf aufmerksam machen: Eintrag wählen, **„Hinweis verschicken"**,
+Kolleginnen und Kollegen anhaken, fertig. Sie bekommen eine Mail mit einem
+Link, der direkt in die Lernumgebung führt; ein eigener Satz ersetzt dabei den
+Standardtext. Wer keine E-Mail-Adresse hinterlegt hat, steht im Fenster mit
+Namen da — nachtragen in der Benutzerverwaltung.
 
 ---
 

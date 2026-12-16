@@ -344,8 +344,10 @@ function handbuchTeile(worte) {
       // Der Titel wiegt mehr: "Passwort ändern" trifft die Frage nach dem
       // Passwort genauer als ein Abschnitt, in dem das Wort nebenbei fällt.
       const im_titel = treffer(a.titel, worte, gew, gew.ohneTreffer)
+      const fachwort = im_text.getroffen.some(w => gew.fachwoerter?.has(w))
       return { ...a, punkte: im_text.punkte + im_titel.punkte * 2,
                getroffen: im_text.getroffen,
+               deckung: im_text.getroffen.length + (fachwort ? 1 : 0),
                // Nur Woerter ab vier Zeichen qualifizieren einen Abschnitt
                // allein ueber die Ueberschrift. Sonst reichte das "hin" in
                // "hinzufuegen", um einen Abschnitt ueber Teilnehmerlisten zur
@@ -362,7 +364,20 @@ function handbuchTeile(worte) {
     // hin?" holte drei Abschnitte, in denen irgendwo „hin" vorkam.
     .filter(a => a.punkte > 0 && (a.getroffen.length >= 2 || a.imTitelLang >= 1
                                   || a.getroffen.some(w => gew.fachwoerter?.has(w))))
-    .sort((a, b) => b.punkte - a.punkte)
+    // Abdeckung vor Punktzahl: Ein Abschnitt, der ZWEI tragende Woerter der
+    // Frage trifft, steht vor einem, der nur eines trifft - auch wenn das
+    // eine seltener ist und in der Ueberschrift steht, wo es doppelt wiegt.
+    //
+    // Gemessen an „Wie schicke ich einen Hinweis auf ein neues Thema in der
+    // Lernumgebung?": Da gewann „Neues Protokoll anlegen" mit dem einzigen
+    // Wort „neues" gegen den Abschnitt ueber die Lernumgebung, der
+    // „hinweis" UND „lernumgebung" traf. Der Assistent beschrieb dann, wie
+    // man ein Protokoll anlegt.
+    //
+    // Ein Fachwort zaehlt dabei wie zwei: Wer nach „Protokollkette" fragt,
+    // meint genau den einen Abschnitt und nicht zwei, in denen nebenbei
+    // zwei Allerweltswoerter stehen.
+    .sort((a, b) => (b.deckung - a.deckung) || (b.punkte - a.punkte))
 
   if (!bewertet.length) return []
   const schwelle = bewertet[0].punkte * STELLEN_SCHWELLE
@@ -719,6 +734,7 @@ function bauen({ db, frage, darfProjekt, projektId = null, benutzer = null }) {
 module.exports = {
   bauen,
   BUDGET_GESAMT,
+  BUDGET_HANDBUCH,
   // nur für die Prüfungen
   _begriffe: begriffe,
   _treffer: treffer,

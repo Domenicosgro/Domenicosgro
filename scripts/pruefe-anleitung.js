@@ -92,15 +92,18 @@ const gleich = (name, ist, soll) =>
   // ── Platz in der Lernplattform ─────────────────────────────────────────
   console.log('\nIn der Lernplattform')
   const l = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'lernInhalte.js')).href)
+  const anleitungen = await import(pathToFileURL(path.join(__dirname, '..', 'src', 'anleitungen.js')).href)
   const videos = [
     { id: 'abc-123', title: 'Protokoll schreiben', category: 'Protokolle', hasFile: true },
     { id: 'def-456', title: 'Nachtrag pruefen',   category: 'Nachtraege',  hasFile: false },
   ]
   const liste = l.lernListe(videos)
-  gleich('Anleitung plus Videos', liste.length, 3)
-  pruefe('die Anleitung steht oben', liste[0].mitgeliefert === true)
+  const anzahl = l.MITGELIEFERT.length
+  gleich('Anleitungen plus Videos', liste.length, anzahl + 2)
+  pruefe('die Anleitungen stehen oben',
+    liste.slice(0, anzahl).every(x => x.mitgeliefert === true))
   pruefe('die Videos folgen unveraendert',
-    liste[1].id === 'abc-123' && liste[2].id === 'def-456')
+    liste[anzahl].id === 'abc-123' && liste[anzahl + 1].id === 'def-456')
   // Die Kennungen duerfen sich nie mit denen der Videos ueberschneiden -
   // sonst zeigt die Plattform die Anleitung statt des Videos oder umgekehrt.
   pruefe('eigene Kennung mit Vorsilbe', liste[0].id.startsWith('anleitung:'))
@@ -108,14 +111,17 @@ const gleich = (name, ist, soll) =>
     new Set(liste.map(x => x.id)).size === liste.length)
   pruefe('istMitgeliefert erkennt sie', l.istMitgeliefert(liste[0].id) === true)
   pruefe('und ein Video nicht', l.istMitgeliefert('abc-123') === false)
-  pruefe('ohne Videos bleibt die Anleitung', l.lernListe([]).length === 1)
-  pruefe('auch bei Unfug statt Liste', l.lernListe(null).length === 1)
+  pruefe('ohne Videos bleiben die Anleitungen', l.lernListe([]).length === anzahl)
+  pruefe('auch bei Unfug statt Liste', l.lernListe(null).length === anzahl)
   // Sie hat alles, was die Oberflaeche zum Anzeigen braucht.
   pruefe('vollstaendig fuer die Liste',
     liste[0].title && liste[0].category && liste[0].description && liste[0].hasFile)
   // Jede mitgelieferte Anleitung muss in der Oberflaeche auch gezeichnet
   // werden koennen - eine ohne Darstellung waere ein leerer Eintrag.
-  gleich('nur bekannte Anleitungen', l.MITGELIEFERT.map(x => x.id), ['anleitung:handy'])
+  gleich('die Handy-Anleitung steht zuerst', l.MITGELIEFERT[0].id, 'anleitung:handy')
+  pruefe('jede weitere hat eine Schrittfolge',
+    l.MITGELIEFERT.slice(1).every(x => !!anleitungen.ANLEITUNGEN[x.id]),
+    'eine Anleitung ohne Darstellung waere ein leerer Eintrag')
 
   // ── Hinweis aus der Lernumgebung ───────────────────────────────────────
   console.log('\nHinweis verschicken')

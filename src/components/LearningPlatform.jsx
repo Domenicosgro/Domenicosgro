@@ -4,6 +4,8 @@ import { ArrowLeft, GraduationCap, Plus, Play, Upload, Loader, X, Pencil,
          Send, Check, Mail } from 'lucide-react'
 import { lernListe } from '../lernInhalte'
 import { AnleitungInhalt } from './HandyAnleitung'
+import AnleitungSpieler from './AnleitungSpieler'
+import { anleitung } from '../anleitungen'
 
 const isServer = typeof window !== 'undefined' && !!window.__SERVER_MODE__
 
@@ -467,7 +469,11 @@ export default function LearningPlatform({ serverUser, onBack }) {
                     </button>
                   )}
                 </div>
-                <AnleitungInhalt ziel="baustelle" />
+                {/* „Die App aufs Handy holen" hat ein mitlaufendes Telefon,
+                    die übrigen ein Programmfenster. */}
+                {selected.id === 'anleitung:handy'
+                  ? <AnleitungInhalt ziel="baustelle" />
+                  : <AnleitungSpieler a={anleitung(selected.id)} />}
               </div>
             ) : selected && selected.hasFile ? (
               <>
