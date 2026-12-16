@@ -31,7 +31,7 @@
 
 import { uid } from '../utils'
 import { anhangSpeichern, berichtAnlegen, berichtAendern,
-         mangelAnlegen, mangelAendern, authHeaders, fotoPfad } from './api'
+         mangelAnlegen, mangelAendern, authHeaders, fotoPfad, lesbar } from './api'
 import { originalAdd, originaleSenden } from '../fotoOriginale'
 
 const DB_NAME = 'kp_baustelle_v1'
@@ -211,7 +211,8 @@ async function durchlauf() {
       // (z. B. Bericht im Büro gesperrt) bleibt am Satz stehen und wird
       // angezeigt, statt still zu verschwinden.
       const netz = e instanceof TypeError || /fetch|network|failed/i.test(e.message || '')
-      fehler = e.message || 'Unbekannter Fehler'
+      // Wartet ohnehin – der Satz sagt, dass nichts verloren ist.
+      fehler = lesbar(e) + (lesbar(e).includes('Netz') ? ' Der Eintrag wartet und geht später von selbst raus.' : '')
       await schreibe(BERICHTE, s => s.put({ ...satz, versuche: (satz.versuche || 0) + 1, fehler }))
       if (netz) { grund = 'offline'; break }
     }

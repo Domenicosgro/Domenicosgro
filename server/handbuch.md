@@ -840,7 +840,7 @@ Sie lädt ein Zwanzigstel des Protokolltools und lässt sich wie eine eigene App
 auf den Home-Bildschirm legen (im Browser „Zur Startseite hinzufügen"). Oben
 rechts führt ein Pfeil zurück ins Protokolltool.
 
-Oben gibt es zwei Reiter: **Berichte** und **Mängel**.
+Oben gibt es zwei Reiter: **Berichte** und **Mangelverfolgung**.
 
 **Was dort geht:**
 
@@ -867,6 +867,30 @@ Oben gibt es zwei Reiter: **Berichte** und **Mängel**.
 **Ohne Netz:** Der Bericht wird zuerst auf dem Gerät gespeichert und gesendet,
 sobald wieder Verbindung besteht — von selbst, oder über „Senden" im Streifen
 oben. Ein angefangener Bericht übersteht dabei auch das Schließen der App.
+
+**Und ohne Netz lesen?** Auch das. Berichte, Mängel und die Planliste bleiben
+als Abschrift auf dem Gerät. Kommt der Server nicht, steht die letzte bekannte
+Fassung da, mit dem Zeitpunkt darüber:
+
+```
+Abschrift vom Gerät · Stand von heute, 08:14 Uhr
+```
+
+Diese Zeile ist wichtig: Was dort steht, ist der Stand von damals. Ein Mangel,
+den das Büro vor einer Stunde geschlossen hat, steht in der Abschrift noch
+offen. Sobald wieder Netz da ist, verschwindet die Zeile von selbst.
+
+**Pläne mitnehmen.** In der Mangelverfolgung steht über der Liste, wie viele
+Planseiten auf dem Gerät liegen. **Einmal im Büro auf „Pläne mitnehmen"** —
+danach lässt sich auch in der Halle ohne Empfang auf dem Plan verorten. Mit
+„Auffrischen" werden sie neu geholt, mit „Planseiten vom Gerät löschen" wieder
+freigegeben. Mitgenommen wird nur, was im Büro schon für Pins aufbereitet ist.
+
+> **Beim Abmelden** wird die Abschrift gelöscht — Berichte, Mängel, Planseiten.
+> Was noch nicht gesendet ist, bleibt und geht beim nächsten Mal raus. Meldet
+> sich ein anderes Konto an demselben Gerät an, wird ebenfalls gelöscht: auf
+> einem geteilten Baustellenhandy soll niemand die Projekte des Vorgängers
+> sehen.
 
 > **Was dort absichtlich nicht geht:** Berichte löschen, Berichte anderer
 > Leute ändern, Berichte, die älter als 30 Tage sind, und Berichte, die im Büro

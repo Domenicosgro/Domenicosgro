@@ -1,15 +1,20 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   Plus, Trash2, Loader, Save, X, AlertTriangle, Camera, MapPin, Clock, Check,
+  Download, Smartphone,
 } from 'lucide-react'
 import { uid } from '../utils'
 import { compressToBase64 } from '../photoUtils'
 import PlanPin from '../components/PlanPin'
 import {
-  maengelLaden, plaeneLaden, planBildUrl, anhangLaden,
+  maengelLaden, plaeneLaden, planBildUrl, anhangLaden, planbildHolen, lesbar,
   MANGEL_STATUS, MANGEL_PRIO,
 } from './api'
 import { mangelEinstellen, berichteOffen } from './warteschlange'
+import {
+  frisch, standText, seitenZumLaden, groesseText,
+  planbildSichern, planbilderVon, planbilderStand, planbilderLoeschen, bildSchluessel,
+} from './speicher'
 
 // ── Mängel auf der Baustelle ─────────────────────────────────────────────────
 //
@@ -40,28 +45,41 @@ export default function Maengel({ projekt, online, stand: aussen = 0 }) {
   // Eigener Zähler plus der der Hülle: die zählt hoch, wenn die Warteschlange
   // durch ist – sonst stünde ein gesendeter Eintrag weiter unter „wartet".
   const [stand,    setStand]    = useState(0)
+  const [abschrift, setAbschrift] = useState(null)
+  // Geht hoch, wenn Planseiten dazugekommen oder geloescht sind.
+  const [planStand, setPlanStand] = useState(0)
 
   const laden = useCallback(async () => {
     setLaedt(true); setFehler(null)
     try {
       const [d, w] = await Promise.all([
-        online ? maengelLaden(projekt.id) : Promise.resolve({ maengel: [] }),
+        frisch('maengel', projekt.id, () => maengelLaden(projekt.id)),
         berichteOffen(projekt.id, 'mangel'),
       ])
-      setMaengel(d.maengel || [])
+      setMaengel(d.daten?.maengel || [])
+      setAbschrift(d.ausSpeicher ? d.zeit : null)
       setWartend(w)
-    } catch (e) { setFehler(e.message) }
+    } catch (e) { setFehler(lesbar(e)) }
     finally { setLaedt(false) }
   }, [projekt.id, online, stand, aussen])
 
   useEffect(() => { laden() }, [laden])
 
+  const planUrls = usePlanbilder(projekt.id, planStand)
+
   // Pläne nur holen, wenn wirklich verortet werden soll – auf der Baustelle
   // ist jede vermeidbare Abfrage eine gute Abfrage.
+  // Gibt die Liste zurück, nicht nur den Zustand: wer sie gleich braucht,
+  // bekommt sie hier und nicht erst im nächsten Durchlauf der Oberfläche.
   const plaeneHolen = useCallback(async () => {
-    if (plaene.length || !online) return
-    try { setPlaene((await plaeneLaden(projekt.id)).plaene || []) } catch { /* ohne Plan geht es auch */ }
-  }, [plaene.length, online, projekt.id])
+    if (plaene.length) return plaene
+    try {
+      const r = await frisch('plaene', projekt.id, () => plaeneLaden(projekt.id))
+      const liste = r.daten?.plaene || []
+      setPlaene(liste)
+      return liste
+    } catch { return [] }
+  }, [plaene, projekt.id])
 
   const offen = useMemo(() => maengel.filter(m => m.status === 'offen' || m.status === 'in_arbeit'), [maengel])
   const rest  = useMemo(() => maengel.filter(m => !(m.status === 'offen' || m.status === 'in_arbeit')), [maengel])
@@ -82,6 +100,7 @@ export default function Maengel({ projekt, online, stand: aussen = 0 }) {
         mangel={form === 'neu' ? null : form}
         plaene={plaene}
         andere={maengel}
+        planUrls={planUrls}
         onPlaene={plaeneHolen}
         onFertig={() => { setForm(null); setStand(n => n + 1); window.dispatchEvent(new Event('kp-baustelle-senden')) }}
         onAbbrechen={() => setForm(null)}
@@ -94,6 +113,19 @@ export default function Maengel({ projekt, online, stand: aussen = 0 }) {
       <button className="btn btn-primary w-full py-3 text-base justify-center" onClick={() => setForm('neu')}>
         <Plus size={18} /> Mangel erfassen
       </button>
+
+      {abschrift && (
+        <div className="text-xs text-gray-500 flex items-center gap-1.5">
+          <Smartphone size={13} className="flex-shrink-0" /> Abschrift vom Gerät · {standText(abschrift)}
+        </div>
+      )}
+
+      <PlaeneMitnehmen
+        projekt={projekt}
+        plaene={plaene}
+        stand={planStand}
+        onPlaene={plaeneHolen}
+        onGeaendert={() => setPlanStand(n => n + 1)} />
 
       {fehler && <div className="text-sm text-red-700">{fehler}</div>}
       {laedt && <div className="text-sm text-gray-400 flex items-center gap-2"><Loader size={14} className="animate-spin" /> wird geladen…</div>}
@@ -121,6 +153,97 @@ export default function Maengel({ projekt, online, stand: aussen = 0 }) {
 
       {offen.length > 0 && <Liste titel="Offen" eintraege={offen} onZustand={zustandSetzen} onBearbeiten={setForm} projekt={projekt} />}
       {rest.length  > 0 && <Liste titel="Erledigt" eintraege={rest}  onZustand={zustandSetzen} onBearbeiten={setForm} projekt={projekt} />}
+    </div>
+  )
+}
+
+// ── Planseiten auf dem Gerät ────────────────────────────────────
+//
+// Verortet wird in der Halle, und dort ist kein Netz. Die Seiten werden
+// deshalb im Büro mitgenommen und liegen dann als Bilder im Gerät. Bevorzugt
+// werden sie auch mit Netz: eine Planseite ändert sich nicht – ein neuer
+// Planstand ist im Tool ein neuer Plan, mit eigener Kennung.
+function usePlanbilder(projektId, stand) {
+  const [urls, setUrls] = useState({})
+  useEffect(() => {
+    let weg = false
+    const erzeugt = []
+    planbilderVon(projektId).then(satz => {
+      if (weg) return
+      const m = {}
+      for (const b of satz || []) {
+        if (!b.blob) continue
+        const u = URL.createObjectURL(b.blob)
+        erzeugt.push(u)
+        m[bildSchluessel(projektId, b.planId, b.seite)] = u
+      }
+      setUrls(m)
+    })
+    return () => { weg = true; erzeugt.forEach(u => URL.revokeObjectURL(u)) }
+  }, [projektId, stand])
+  return urls
+}
+
+function PlaeneMitnehmen({ projekt, plaene, onPlaene, onGeaendert, stand }) {
+  const [da,      setDa]      = useState({ anzahl: 0, bytes: 0 })
+  const [laeuft,  setLaeuft]  = useState(null)   // { fertig, gesamt }
+  const [meldung, setMeldung] = useState(null)
+
+  useEffect(() => { planbilderStand(projekt.id).then(setDa) }, [projekt.id, stand])
+
+  const laden = async () => {
+    setMeldung(null)
+    const liste = await onPlaene()
+    const auftrag = []
+    for (const plan of liste) for (const seite of seitenZumLaden(plan)) auftrag.push({ plan, seite })
+    if (!auftrag.length) { setMeldung('Es gibt keine aufbereitete Planseite zum Mitnehmen.'); return }
+
+    setLaeuft({ fertig: 0, gesamt: auftrag.length })
+    let schiefgegangen = 0
+    for (let i = 0; i < auftrag.length; i++) {
+      const { plan, seite } = auftrag[i]
+      try {
+        const blob = await planbildHolen(projekt.id, plan.id, seite)
+        await planbildSichern(projekt.id, plan.id, seite, blob)
+      } catch { schiefgegangen++ }
+      setLaeuft({ fertig: i + 1, gesamt: auftrag.length })
+    }
+    setLaeuft(null)
+    onGeaendert()
+    // Eine Seite, die klemmt, soll nicht die übrigen aufhalten – aber gesagt
+    // werden muss es, sonst verlässt sich jemand in der Halle darauf.
+    if (schiefgegangen) setMeldung(`${schiefgegangen} von ${auftrag.length} Seiten konnten nicht geladen werden.`)
+  }
+
+  const loeschen = async () => {
+    await planbilderLoeschen(projekt.id)
+    onGeaendert()
+    setMeldung(null)
+  }
+
+  return (
+    <div className="card p-3 text-xs space-y-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="flex items-center gap-1.5 text-gray-600 min-w-0">
+          <Smartphone size={14} className="flex-shrink-0" />
+          <span className="truncate">
+            {da.anzahl > 0
+              ? `${da.anzahl} Planseite${da.anzahl === 1 ? '' : 'n'} auf dem Gerät · ${groesseText(da.bytes)}`
+              : 'Keine Planseite auf dem Gerät'}
+          </span>
+        </span>
+        <button className="btn btn-secondary px-3 py-1.5 flex-shrink-0" disabled={!!laeuft} onClick={laden}>
+          {laeuft ? <Loader size={13} className="animate-spin" /> : <Download size={13} />}
+          {laeuft ? `${laeuft.fertig}/${laeuft.gesamt}` : (da.anzahl > 0 ? 'Auffrischen' : 'Pläne mitnehmen')}
+        </button>
+      </div>
+      <p className="text-gray-500">
+        In der Halle ist meist kein Netz. Im Büro einmal mitnehmen, dann lässt sich auch ohne Empfang verorten.
+      </p>
+      {meldung && <p className="text-amber-700">{meldung}</p>}
+      {da.anzahl > 0 && !laeuft && (
+        <button className="text-gray-500 underline" onClick={loeschen}>Planseiten vom Gerät löschen</button>
+      )}
     </div>
   )
 }
@@ -178,7 +301,7 @@ function Liste({ titel, eintraege, onZustand, onBearbeiten, projekt }) {
 }
 
 // ── Formular ────────────────────────────────────────────────────────────────
-function MangelForm({ projekt, mangel, plaene, andere, onPlaene, onFertig, onAbbrechen }) {
+function MangelForm({ projekt, mangel, plaene, andere, planUrls = {}, onPlaene, onFertig, onAbbrechen }) {
   const neu  = !mangel
   const voll = neu || mangel.darfVoll
 
@@ -243,7 +366,7 @@ function MangelForm({ projekt, mangel, plaene, andere, onPlaene, onFertig, onAbb
       })
       onFertig()
     } catch (e) {
-      setFehler(`Konnte nicht gespeichert werden: ${e.message}`)
+      setFehler(`Konnte nicht gespeichert werden: ${lesbar(e)}`)
       setSpeichert(false)
     }
   }
@@ -334,7 +457,9 @@ function MangelForm({ projekt, mangel, plaene, andere, onPlaene, onFertig, onAbb
               <PlanPin
                 projectId={projekt.id} plaene={plaene} wert={ort} andere={andere}
                 onChange={setOrt} hoehe="h-[45vh]"
-                bildUrl={(plan, seite) => planBildUrl(projekt.id, plan.id, seite)} />
+                bildUrl={(plan, seite) =>
+                  planUrls[bildSchluessel(projekt.id, plan.id, seite)]
+                  || planBildUrl(projekt.id, plan.id, seite)} />
             )}
           </section>
 

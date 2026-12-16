@@ -17,6 +17,18 @@ export const B = (projectId) => `/api/baustelle/projekte/${encodeURIComponent(pr
 export const fotoPfad = (projectId, satz) =>
   `${B(projectId)}/berichte/${encodeURIComponent(satz.entryId)}/fotos`
 
+/**
+ * Was dem Bauleiter angezeigt wird. „Failed to fetch“ ist die Meldung des
+ * Browsers an einen Programmierer, nicht die an jemanden auf dem Geruest –
+ * und sie kommt genau dann, wenn ein Netz anliegt, aber nichts trägt.
+ */
+export function lesbar(e) {
+  const text = typeof e === 'string' ? e : (e?.message || '')
+  if (/failed to fetch|networkerror|load failed|network request failed/i.test(text))
+    return 'Server nicht erreichbar – kein oder zu schwaches Netz.'
+  return text || 'Unbekannter Fehler'
+}
+
 async function handle(res) {
   if (res.status === 401) {
     window.dispatchEvent(new Event('kp-auth-expired'))
@@ -32,13 +44,41 @@ async function handle(res) {
   return data
 }
 
-export async function api(path, { method = 'GET', body } = {}) {
-  const res = await fetch(path, {
-    method,
-    headers: { ...authHeaders(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
-    body: body !== undefined ? JSON.stringify(body) : undefined,
-  })
-  return handle(res)
+export async function api(path, { method = 'GET', body, frist = 12000 } = {}) {
+  // Eine Frist bekommt nur GET. Auf der Baustelle ist der Empfang oft nicht
+  // weg, sondern schlecht – ohne Frist hängt die Oberfläche Minuten an einer
+  // Abfrage, statt die Abschrift vom Gerät zu zeigen. Ein abgebrochenes POST
+  // dagegen wüsste nicht, ob der Server es schon angelegt hat; dagegen hilft
+  // die clientId, aber eine Frist mitten im Hochladen von Fotos wäre trotzdem
+  // falsch.
+  const ctrl = method === 'GET' && typeof AbortController !== 'undefined' ? new AbortController() : null
+  const uhr  = ctrl ? setTimeout(() => ctrl.abort(), frist) : null
+  try {
+    const res = await fetch(path, {
+      method,
+      headers: { ...authHeaders(), ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}) },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+      signal: ctrl ? ctrl.signal : undefined,
+    })
+    return await handle(res)
+  } catch (e) {
+    // Kein `status`: damit fällt der Aufrufer auf die Abschrift zurück
+    // (darfAusSpeicher in speicher.js).
+    if (e?.name === 'AbortError') throw new Error('Keine Antwort vom Server – kein oder zu schwaches Netz.')
+    throw e
+  } finally { if (uhr) clearTimeout(uhr) }
+}
+
+/** Eine Planseite als Blob holen – zum Mitnehmen aufs Gerät. */
+export async function planbildHolen(projectId, planId, seite = 1) {
+  const res = await fetch(`${B(projectId)}/plaene/${encodeURIComponent(planId)}/bild?seite=${seite}`,
+                          { headers: authHeaders() })
+  if (!res.ok) {
+    const e = new Error(res.status === 404 ? 'Diese Seite ist im Büro noch nicht aufbereitet.' : `Fehler ${res.status}`)
+    e.status = res.status
+    throw e
+  }
+  return res.blob()
 }
 
 export const projekteLaden = () => api('/api/baustelle/projekte')

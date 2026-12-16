@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   HardHat, LogOut, ExternalLink, Loader, Search, ChevronRight, ChevronLeft,
-  Plus, CloudOff, UploadCloud, AlertTriangle, Camera, FolderOpen, RefreshCw,
+  Plus, CloudOff, UploadCloud, AlertTriangle, Camera, FolderOpen, RefreshCw, Smartphone,
 } from 'lucide-react'
 import LoginScreen from '../components/LoginScreen'
 import SessionExpiredModal from '../components/SessionExpiredModal'
 import brand from '../brand'
-import { projekteLaden, berichteLaden, tokenOf, authHeaders, fotoPfad, GRUND_TEXT } from './api'
+import { projekteLaden, berichteLaden, tokenOf, authHeaders, fotoPfad, GRUND_TEXT, lesbar } from './api'
 import { berichteOffen, offeneAnzahl, warteschlangeSenden, berichtVerwerfen } from './warteschlange'
+import { frisch, standText, nutzerPruefen, abschriftLoeschen } from './speicher'
 import { originalList, originaleSenden } from '../fotoOriginale'
 import BerichtForm from './BerichtForm'
 import Maengel from './Maengel'
@@ -54,7 +55,12 @@ export default function BaustelleApp() {
     const token = tokenOf()
     fetch('/api/auth/me', { headers: token ? { Authorization: `Bearer ${token}` } : {} })
       .then(r => { if (r.status === 401) { localStorage.removeItem('kp_session_token'); return null } return r.json() })
-      .then(u => { setUser(u || null); setAuthChecked(true) })
+      .then(u => {
+        setUser(u || null); setAuthChecked(true)
+        // Geteiltes Baustellenhandy: meldet sich ein anderes Konto an, ist die
+        // Abschrift nicht seine.
+        if (u?.id || u?.username) nutzerPruefen(u.id || u.username)
+      })
       .catch(() => { setUser(null); setAuthChecked(true) })
   }, [])
 
@@ -68,6 +74,9 @@ export default function BaustelleApp() {
     const token = tokenOf()
     try { if (token) await fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }) } catch {}
     localStorage.removeItem('kp_session_token')
+    // Die Abschrift auf dem Geraet gehoert zu diesem Konto und geht mit. Die
+    // Warteschlange bleibt: ungesendete Arbeit darf eine Abmeldung nie loeschen.
+    await abschriftLoeschen()
     setUser(null)
   }
 
@@ -131,6 +140,8 @@ function Baustelle({ user }) {
   // „wartet auf Versand", obwohl er schon im Büro liegt.
   const [stand,    setStand]    = useState(0)
   const [hinweis,  setHinweis]  = useState(null)
+  // Zeitpunkt der Abschrift, wenn die Liste vom Geraet kommt statt vom Server.
+  const [abschrift, setAbschrift] = useState(null)
 
   const zaehleOffene = useCallback(async () => {
     const [anzahl, alleSaetze, o] = await Promise.all([
@@ -163,8 +174,12 @@ function Baustelle({ user }) {
 
   const laden_ = useCallback(async () => {
     setLaden(true); setFehler(null)
-    try { setProjekte(await projekteLaden()) }
-    catch (e) { setFehler(e.message) }
+    try {
+      const r = await frisch('projekte', null, projekteLaden)
+      setProjekte(r.daten || [])
+      setAbschrift(r.ausSpeicher ? r.zeit : null)
+    }
+    catch (e) { setFehler(lesbar(e)) }
     finally { setLaden(false) }
   }, [])
 
@@ -209,6 +224,13 @@ function Baustelle({ user }) {
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 text-sm px-4 py-2 flex items-center gap-2">
           <CloudOff size={15} className="flex-shrink-0" />
           Kein Netz. Berichte und Fotos werden gespeichert und später gesendet.
+        </div>
+      )}
+
+      {abschrift && (
+        <div className="bg-concrete border-b border-gray-200 text-gray-600 text-xs px-4 py-2 flex items-center gap-2">
+          <Smartphone size={14} className="flex-shrink-0" />
+          <span className="min-w-0">Abschrift vom Gerät · {standText(abschrift)}</span>
         </div>
       )}
 
@@ -323,6 +345,7 @@ function ProjektListe({ projekte, laden, onWahl }) {
 function ProjektAnsicht({ projekt, online, stand, onZurueck, onNeu, onBearbeiten, onVerwerfen }) {
   const [berichte, setBerichte] = useState([])
   const [wartende, setWartende] = useState([])
+  const [abschrift, setAbschrift] = useState(null)
   const [laden,    setLaden]    = useState(true)
   const [fehler,   setFehler]   = useState(null)
   // Zwei Dinge gibt es auf der Baustelle zu tun: dokumentieren und
@@ -332,13 +355,16 @@ function ProjektAnsicht({ projekt, online, stand, onZurueck, onNeu, onBearbeiten
   const laden_ = useCallback(async () => {
     setLaden(true); setFehler(null)
     try {
+      // Gefragt wird immer – `navigator.onLine` sagt nur, ob ein Netz anliegt,
+      // nicht, ob es trägt. Kommt keine Antwort, zeigt `frisch` die Abschrift.
       const [d, w] = await Promise.all([
-        online ? berichteLaden(projekt.id) : Promise.resolve({ berichte: [] }),
+        frisch('berichte', projekt.id, () => berichteLaden(projekt.id)),
         berichteOffen(projekt.id, 'bericht'),
       ])
-      setBerichte(d.berichte || [])
+      setBerichte(d.daten?.berichte || [])
+      setAbschrift(d.ausSpeicher ? d.zeit : null)
       setWartende(w)
-    } catch (e) { setFehler(e.message) }
+    } catch (e) { setFehler(lesbar(e)) }
     finally { setLaden(false) }
     // `stand` steht absichtlich dabei: nach jedem Versand neu laden.
   }, [projekt.id, online, stand])
@@ -354,6 +380,9 @@ function ProjektAnsicht({ projekt, online, stand, onZurueck, onNeu, onBearbeiten
       <div>
         <h1 className="text-lg font-semibold text-night leading-tight">{projekt.name}</h1>
         <div className="text-xs text-gray-500">{[projekt.nummer, projekt.ort].filter(Boolean).join(' · ')}</div>
+        {abschrift && reiter === 'berichte' && (
+          <div className="text-xs text-gray-500 mt-0.5">Abschrift vom Gerät · {standText(abschrift)}</div>
+        )}
       </div>
 
       {!projekt.fotoordner && (
@@ -367,7 +396,7 @@ function ProjektAnsicht({ projekt, online, stand, onZurueck, onNeu, onBearbeiten
       )}
 
       <div className="grid grid-cols-2 gap-1 border-b border-concrete">
-        {[['berichte', 'Berichte'], ['maengel', 'Mängel']].map(([v, l]) => (
+        {[['berichte', 'Berichte'], ['maengel', 'Mangelverfolgung']].map(([v, l]) => (
           <button
             key={v}
             className={`py-3 text-sm font-medium border-b-2 -mb-px ${
@@ -417,7 +446,7 @@ function ProjektAnsicht({ projekt, online, stand, onZurueck, onNeu, onBearbeiten
 
       {!laden && berichte.length === 0 && wartende.length === 0 && (
         <div className="text-sm text-gray-500">
-          {online ? 'In den letzten 14 Tagen gibt es keinen Bericht.' : 'Ohne Netz werden die Berichte vom Server nicht angezeigt.'}
+          {online ? 'In den letzten 14 Tagen gibt es keinen Bericht.' : 'Ohne Netz und ohne Abschrift auf dem Gerät sind keine Berichte da.'}
         </div>
       )}
 

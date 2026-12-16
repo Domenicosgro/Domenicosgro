@@ -170,7 +170,7 @@ Domenicosgro/
 │   │
 │   ├── baustelle/                 # Handy-Oberfläche: Projektwahl, Tagesbericht, Mängel, Warteschlange
 │   │   ├── main.jsx · api.js · warteschlange.js
-│   │   └── BaustelleApp.jsx · BerichtForm.jsx · Maengel.jsx
+│   │   └── BaustelleApp.jsx · BerichtForm.jsx · Maengel.jsx · speicher.js (Abschrift)
 │   ├── planHelfer.js              # reine Plan-Auskünfte (ohne pdfjs – auch fürs Handy)
 │   ├── planVorschau.js            # PDF → PNG im Browser, pdfjs wird nachgeladen
 │   ├── maengelliste.js            # Mängelliste als Dokument (Anlage zur Abnahme)
@@ -264,6 +264,7 @@ Domenicosgro/
 │   ├── pruefe-marke.mjs           # kein harter Name des Betreibers im Code
 │   ├── pruefe-fotoablage.js       # 30 Prüfungen der Fotoablage (ohne NAS)
 │   ├── pruefe-baustelle.js        # 93 Prüfungen der Baustellen-Fassade (ohne NAS, ohne Browser)
+│   ├── pruefe-offline.js          # 42 Prüfungen: Abschrift aufs Gerät, Planseiten, Fehlertext
 │   └── pruefe-maengel.js          # 37 Prüfungen des Rückkanals (Mängel und Notizaufgaben)
 │
 └── electron/                      # Desktop-Variante (optional)
@@ -893,6 +894,52 @@ Testlauf ohne NAS und Browser: `npm run pruefe:baustelle` (93 Prüfungen –
 Datensparsamkeit von Projekt- und Planliste, Fenster, Sperrgründe,
 Feld-Weißliste, Fotomischung, Doppelsendung, Anhanggrenzen, Projektgrenze,
 Mängelrechte, Pin-Grenzen, „keine weiteren Routen").
+
+### Baustelle ohne Netz: die Abschrift auf dem Gerät (16.12.2026)
+`src/baustelle/speicher.js`, Prüflauf `npm run pruefe:offline` (42 Prüfungen).
+
+Schreiben ging auf der Baustelle schon immer ohne Netz (Warteschlange),
+**Lesen nicht**. Wer ohne Empfang in die Halle ging, stand vor einer leeren
+Mängelliste und konnte nicht verorten. Jetzt gibt es neben der Warteschlange
+einen zweiten Speicher: eine Abschrift dessen, was der Server zuletzt
+geliefert hat.
+
+| | |
+|---|---|
+| Warteschlange `kp_baustelle_v1` | was noch nicht gesendet ist. **Bleibt beim Abmelden** |
+| Abschrift `kp_baustelle_stand_v1` | Projekte, Berichte, Mängel, Planliste, Planseiten. **Geht beim Abmelden** |
+
+Zwei Datenbanken, damit dieser Unterschied unverwechselbar ist: ungesendete
+Arbeit darf eine Abmeldung nie löschen.
+
+Worauf es ankommt:
+
+- **`frisch(art, projektId, holen)`** fragt immer erst den Server. Gefragt wird
+  auch bei `navigator.onLine === false` – das sagt nur, ob ein Netz anliegt,
+  nicht, ob es trägt.
+- **Zurückgefallen wird nur ohne Antwort** (`darfAusSpeicher`: kein `status`).
+  Eine abgelaufene Sitzung (401) oder ein entzogener Zugang (403) sind
+  Antworten; dann die alten Daten zu zeigen wäre das Gegenteil dessen, was der
+  Server gerade gesagt hat.
+- **Jede Abschrift trägt ihren Zeitpunkt** und zeigt ihn an („Abschrift vom
+  Gerät · Stand von heute, 08:14 Uhr"). Ohne ihn sähe eine zwei Wochen alte
+  Mängelliste aus wie die von heute Morgen.
+- **Kontowechsel löscht.** Baustellenhandys werden geteilt (`nutzerPruefen`).
+- **GET bekommt eine Frist** (12 s, `api()` in `api.js`). POST nicht: ein
+  abgebrochenes POST wüsste nicht, ob der Server es schon angelegt hat.
+- **„Failed to fetch" steht nicht mehr auf dem Gerüst** (`lesbar` in `api.js`).
+
+**Planseiten mitnehmen.** In der Mangelverfolgung legt „Pläne mitnehmen" die
+aufbereiteten Seiten als Blobs ins Gerät (`seitenZumLaden` – ein Bildplan ist
+EINE Seite, ein PDF nur seine `vorschauSeiten`; das Handy wandelt kein PDF).
+Vorrang haben sie auch mit Netz: eine Planseite ändert sich nicht, ein neuer
+Planstand ist im Tool ein neuer Plan mit eigener Kennung.
+
+**Der Service Worker speichert seit 16.12.2026 nur noch die Anwendung**
+(`public/sw.js`, Speicher `kp-app-v2`, alte werden beim Start gelöscht). Vorher
+landete jede GET-Antwort dort, auch `/api/baustelle/*` – ein Zwischenspeicher
+kennt aber keine Konten und keine Abmeldung. Auf einem geteilten Handy bekam
+der Nächste ohne Netz die Projektliste des Vorgängers zu sehen.
 
 Mängel sind dort **anders geregelt als Tagesberichte**, weil sie gemeinsames
 Arbeitsmaterial sind: wer auf der Baustelle nachsieht, muss den Zustand setzen
