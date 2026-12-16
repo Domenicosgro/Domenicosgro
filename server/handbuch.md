@@ -906,6 +906,12 @@ freigegeben. Mitgenommen wird nur, was im Büro schon für Pins aufbereitet ist.
 > QR-Code für **Baustelle** scannen (nicht den fürs Protokolltool) und die
 > Seite auf den Home-Bildschirm legen.
 >
+> **Als Administrator** kannst du in der Lernplattform auf einen Hinweis
+> aufmerksam machen: Eintrag wählen, „Hinweis verschicken", Kolleginnen und
+> Kollegen anhaken, fertig. Sie bekommen eine Mail mit einem Link, der direkt
+> in die Lernumgebung führt. Wer keine E-Mail-Adresse hinterlegt hat, steht
+> im Fenster mit Namen da – nachtragen in der Benutzerverwaltung.
+
 > Wer den Weg nicht kennt: in der **Lernplattform** steht die Anleitung
 > „Die App aufs Handy holen", oder im selben Fenster auf **„Schritt für
 > Schritt zeigen"**. Dort läuft ein Handy mit, auf dem genau das passiert, was im Text

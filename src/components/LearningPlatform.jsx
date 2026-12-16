@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { ArrowLeft, GraduationCap, Plus, Play, Upload, Loader, X, Pencil,
-         Trash2, Film, AlertCircle, FolderOpen, ChevronRight, Smartphone } from 'lucide-react'
+         Trash2, Film, AlertCircle, FolderOpen, ChevronRight, Smartphone,
+         Send, Check, Mail } from 'lucide-react'
 import { lernListe } from '../lernInhalte'
 import { AnleitungInhalt } from './HandyAnleitung'
 
@@ -152,6 +153,185 @@ function VideoModal({ video, categories, onClose, onSaved }) {
   )
 }
 
+// ── Hinweis verschicken ─────────────────────────────────────────────────────
+//
+// Kein Zugang und keine Freischaltung: eine Nachricht, dass es dieses Thema
+// in der Lernumgebung gibt. Empfaenger sind die Leute mit einem Konto - nur
+// die koennen den Link auch oeffnen.
+function HinweisModal({ eintrag, onClose }) {
+  const [leute,     setLeute]     = useState(null)
+  const [gewaehlt,  setGewaehlt]  = useState(() => new Set())
+  const [nachricht, setNachricht] = useState('')
+  const [senden,    setSenden]    = useState(false)
+  const [fehler,    setFehler]    = useState(null)
+  const [fertig,    setFertig]    = useState(null)
+
+  useEffect(() => {
+    let weg = false
+    ;(async () => {
+      try {
+        const res = await fetch('/api/auth/users', { headers: authHeaders() })
+        if (!res.ok) throw new Error(`Fehler ${res.status}`)
+        const data = await res.json()
+        if (!weg) setLeute(data)
+      } catch (e) { if (!weg) setFehler(`Team konnte nicht geladen werden: ${e.message}`) }
+    })()
+    return () => { weg = true }
+  }, [])
+
+  const mitAdresse  = (leute || []).filter(u => String(u.email || '').includes('@'))
+  const ohneAdresse = (leute || []).filter(u => !String(u.email || '').includes('@'))
+
+  const um = (name) => setGewaehlt(prev => {
+    const n = new Set(prev)
+    n.has(name) ? n.delete(name) : n.add(name)
+    return n
+  })
+
+  const verschicken = async () => {
+    setSenden(true); setFehler(null)
+    try {
+      const res = await fetch(`/api/learning-videos/${encodeURIComponent(eintrag.id)}/hinweis`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...authHeaders() },
+        body: JSON.stringify({
+          empfaenger:   Array.from(gewaehlt),
+          nachricht,
+          // Nur fuer mitgelieferte Anleitungen: die stehen nicht in der
+          // Datenbank. Bei Videos gewinnt der Datensatz.
+          titel:        eintrag.title,
+          beschreibung: eintrag.description,
+          kategorie:    eintrag.category,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.error || `Fehler ${res.status}`)
+      setFertig(data)
+    } catch (e) {
+      setFehler(e.message)
+    } finally { setSenden(false) }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[60] flex items-start justify-center bg-black/50 p-4 overflow-y-auto" onClick={onClose}>
+      <div className="bg-white shadow-2xl w-full max-w-lg my-auto flex flex-col" onClick={e => e.stopPropagation()}>
+        <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200">
+          <h3 className="font-semibold text-night flex items-center gap-2">
+            <Send size={16} /> Hinweis verschicken
+          </h3>
+          <button className="btn-ghost p-1" onClick={onClose}><X size={16} /></button>
+        </div>
+
+        {fertig ? (
+          <div className="p-5 space-y-3">
+            <p className="text-sm text-gray-700 flex items-start gap-2">
+              <Check size={16} className="text-green-600 flex-shrink-0 mt-0.5" />
+              <span>
+                Hinweis an <strong>{fertig.verschickt.length}</strong>
+                {fertig.verschickt.length === 1 ? ' Person' : ' Personen'} verschickt.
+                <span className="block text-xs text-gray-500 mt-0.5">{fertig.verschickt.join(', ')}</span>
+              </span>
+            </p>
+            {fertig.fehler?.length > 0 && (
+              <div className="text-xs text-red-600 bg-red-50 border border-red-200 px-3 py-2">
+                Nicht zugestellt:
+                <ul className="list-disc ml-4 mt-1">{fertig.fehler.map(f => <li key={f}>{f}</li>)}</ul>
+              </div>
+            )}
+            <div className="flex justify-end pt-1">
+              <button className="btn-primary" onClick={onClose}>Schließen</button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <div className="p-5 space-y-4 max-h-[60vh] overflow-y-auto">
+              <div className="bg-gray-50 border border-gray-200 px-3 py-2">
+                <p className="text-xs text-gray-500">Es geht um</p>
+                <p className="text-sm font-medium text-night">{eintrag.title}</p>
+              </div>
+
+              {fehler && (
+                <div className="flex items-start gap-2 text-sm text-red-600 bg-red-50 border border-red-200 px-3 py-2">
+                  <AlertCircle size={14} className="flex-shrink-0 mt-0.5" /> {fehler}
+                </div>
+              )}
+
+              <div>
+                <label className="label">Eigener Satz (sonst steht da der Standardtext)</label>
+                <textarea
+                  className="input w-full text-sm" rows={2}
+                  placeholder="Zum Beispiel: Bitte bis Freitag einmal ansehen, wir brauchen das auf der Baustelle."
+                  value={nachricht} onChange={e => setNachricht(e.target.value)} />
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="label mb-0">An wen?</label>
+                  {mitAdresse.length > 0 && (
+                    <button className="text-xs text-brand-600 hover:underline"
+                      onClick={() => setGewaehlt(g => g.size === mitAdresse.length
+                        ? new Set() : new Set(mitAdresse.map(u => u.username)))}>
+                      {gewaehlt.size === mitAdresse.length ? 'Keinen' : 'Alle'}
+                    </button>
+                  )}
+                </div>
+
+                {leute === null ? (
+                  <p className="text-xs text-gray-400 flex items-center gap-2 py-2">
+                    <Loader size={13} className="animate-spin" /> Team wird geladen…
+                  </p>
+                ) : (
+                  <div className="border border-gray-200 divide-y divide-gray-100 max-h-56 overflow-y-auto">
+                    {mitAdresse.map(u => (
+                      <label key={u.username}
+                        className="flex items-center gap-2 px-3 py-2 text-sm cursor-pointer hover:bg-gray-50">
+                        <input type="checkbox" checked={gewaehlt.has(u.username)}
+                               onChange={() => um(u.username)} />
+                        <span className="flex-1 min-w-0">
+                          <span className="block truncate">{u.display_name || u.username}</span>
+                          <span className="block text-xs text-gray-400 truncate">{u.email}</span>
+                        </span>
+                      </label>
+                    ))}
+                    {mitAdresse.length === 0 && (
+                      <p className="px-3 py-4 text-xs text-gray-400 text-center">
+                        Für niemanden ist eine E-Mail-Adresse hinterlegt.
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {/* Ohne Adresse kein Hinweis - und das soll man sehen, nicht raten. */}
+                {ohneAdresse.length > 0 && (
+                  <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 px-3 py-2 mt-2">
+                    Ohne hinterlegte E-Mail-Adresse und deshalb nicht in der Liste:{' '}
+                    {ohneAdresse.map(u => u.display_name || u.username).join(', ')}.
+                    Nachtragen in der Benutzerverwaltung.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-3 px-5 py-4 border-t border-gray-200">
+              <span className="text-xs text-gray-500">
+                {gewaehlt.size === 0 ? 'Niemand gewählt'
+                  : `${gewaehlt.size} ${gewaehlt.size === 1 ? 'Person' : 'Personen'}`}
+              </span>
+              <div className="flex gap-2">
+                <button className="btn-secondary" onClick={onClose} disabled={senden}>Abbrechen</button>
+                <button className="btn-primary" onClick={verschicken} disabled={senden || gewaehlt.size === 0}>
+                  {senden ? <><Loader size={14} className="animate-spin" /> Wird verschickt…</>
+                          : <><Mail size={14} /> Hinweis verschicken</>}
+                </button>
+              </div>
+            </div>
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
 // ── Hauptansicht ────────────────────────────────────────────────────────────
 export default function LearningPlatform({ serverUser, onBack }) {
   const [videos,    setVideos]    = useState([])
@@ -159,6 +339,7 @@ export default function LearningPlatform({ serverUser, onBack }) {
   const [error,     setError]     = useState(null)
   const [selected,  setSelected]  = useState(null)
   const [modal,     setModal]     = useState(null)   // { video } | { } für neu
+  const [hinweis,   setHinweis]   = useState(null)   // der Eintrag, auf den hingewiesen wird
   const [activeCat, setActiveCat] = useState(null)
 
   const isAdmin = isServer && serverUser?.role === 'admin'
@@ -280,6 +461,11 @@ export default function LearningPlatform({ serverUser, onBack }) {
                   {selected.description && (
                     <p className="text-sm text-gray-600 mt-2">{selected.description}</p>
                   )}
+                  {isAdmin && (
+                    <button className="btn-secondary mt-3" onClick={() => setHinweis(selected)}>
+                      <Send size={14} /> Hinweis verschicken
+                    </button>
+                  )}
                 </div>
                 <AnleitungInhalt ziel="baustelle" />
               </div>
@@ -301,6 +487,8 @@ export default function LearningPlatform({ serverUser, onBack }) {
                     </div>
                     {isAdmin && !selected.mitgeliefert && (
                       <div className="flex gap-1 flex-shrink-0">
+                        <button className="btn-ghost p-1.5 text-gray-400 hover:text-brand-600" title="Hinweis verschicken"
+                          onClick={() => setHinweis(selected)}><Send size={15} /></button>
                         <button className="btn-ghost p-1.5 text-gray-400 hover:text-brand-600" title="Bearbeiten"
                           onClick={() => setModal({ video: selected })}><Pencil size={15} /></button>
                         <button className="btn-ghost p-1.5 text-gray-400 hover:text-red-600" title="Löschen"
@@ -385,6 +573,8 @@ export default function LearningPlatform({ serverUser, onBack }) {
           </div>
         </div>
       )}
+
+      {hinweis && <HinweisModal eintrag={hinweis} onClose={() => setHinweis(null)} />}
 
       {modal && (
         <VideoModal

@@ -39,6 +39,7 @@ const os        = require('os')
 const db          = require('./db')
 const auth        = require('./auth')
 const attachments = require('./attachments')
+const lernHinweis = require('./lernHinweis')
 const mailer      = require('./mailer')
 const { synologyAuth, listSynologyUsers } = require('./synologyAuth')
 
@@ -2500,6 +2501,113 @@ app.delete('/api/learning-videos/:id', requireAuth, requireAdmin, writeLimiter, 
     db.learningVideos.delete(req.params.id)
     logEvent('LEARNING_DELETE', req, `id=${req.params.id}`)
     res.json({ ok: true })
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
+
+// ── Hinweis auf einen Eintrag der Lernplattform ──────────────────────────────
+//
+// Kein Zugang, keine Freischaltung: eine Nachricht an Kolleginnen und Kollegen,
+// dass es dieses Thema in der Lernumgebung gibt. Wer sie bekommt, hat ohnehin
+// ein Konto - der Hinweis nimmt ihm nur das Suchen ab.
+//
+// Titel und Beschreibung kommen fuer mitgelieferte Anleitungen vom Client:
+// die stehen in src/lernInhalte.js und damit nicht im Server-Image (es
+// enthaelt nur server/ und dist/). Eine zweite Liste im Server waere eine
+// zweite Wahrheit. Fuer hochgeladene Videos gewinnt der Datensatz - was in
+// der Datenbank steht, ist staerker als was der Browser schickt.
+app.post('/api/learning-videos/:id/hinweis', requireAuth, requireAdmin, writeLimiter, async (req, res) => {
+  try {
+    if (!mailer.mailerStatus().configured)
+      return res.status(400).json({ error: 'E-Mail-Versand nicht konfiguriert.' })
+
+    const id = String(req.params.id || '')
+    const mitgeliefert = id.startsWith('anleitung:')
+    const video = mitgeliefert ? null : db.learningVideos.get(id)
+    if (!mitgeliefert && !video) return res.status(404).json({ error: 'Eintrag nicht gefunden.' })
+
+    const titel = String((video?.title) || req.body?.titel || '').trim()
+    if (!titel) return res.status(400).json({ error: 'Kein Titel.' })
+    const beschreibung = String((video?.description) || req.body?.beschreibung || '').trim()
+    const kategorie    = String((video?.category) || req.body?.kategorie || '').trim()
+    const nachricht    = String(req.body?.nachricht || '').trim().slice(0, 2000)
+
+    // Empfaenger sind Benutzernamen, keine Adressen: wer eingeladen wird,
+    // bestimmt die Benutzerverwaltung, nicht der Browser. Eine mitgeschickte
+    // fremde Adresse koennte sonst jeden anschreiben.
+    const gewuenscht = Array.isArray(req.body?.empfaenger) ? req.body.empfaenger.map(String) : []
+    if (!gewuenscht.length) return res.status(400).json({ error: 'Keine Empfänger gewählt.' })
+
+    const alle = db.users.list()
+    const { empfaenger, ohneAdresse } = lernHinweis.waehleEmpfaenger(gewuenscht, alle)
+    if (!empfaenger.length)
+      return res.status(400).json({ error: 'Für keinen der Gewählten ist eine E-Mail-Adresse hinterlegt.' })
+
+    const appUrl = getAppUrl(req)
+    const link   = `${appUrl}/#lernen`
+    const from   = process.env.SMTP_FROM || process.env.GRAPH_SENDER || process.env.SMTP_USER || betreiber.mailFrom
+    // req.user ist der Benutzername, kein Objekt - der Anzeigename steht
+    // in der Benutzerliste.
+    const absenderName = typeof req.user === 'string' && req.user !== '__apikey__' ? req.user : ''
+    const absender = (alle.find(x => x.username === absenderName)?.display_name) || absenderName
+
+    const html = (anrede) => `<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#f3f4f6;font-family:Arial,sans-serif;font-size:14px;color:#1f2937;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#f3f4f6;padding:32px 16px;"><tr><td align="center">
+    <table width="560" cellpadding="0" cellspacing="0" style="background:#ffffff;border:1px solid #e5e7eb;max-width:560px;width:100%;">
+      <tr><td style="padding:28px 40px 12px 40px;border-bottom:3px solid ${FARBE.accent};">
+        <p style="margin:0;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:#6b7280;">Lernumgebung</p>
+        <p style="margin:6px 0 0 0;font-size:20px;font-weight:bold;color:${FARBE.dark};">${esc(titel)}</p>
+        ${kategorie ? `<p style="margin:4px 0 0 0;font-size:12px;color:#6b7280;">${esc(kategorie)}</p>` : ''}
+      </td></tr>
+      <tr><td style="padding:24px 40px 0 40px;">
+        <p style="margin:0 0 16px 0;">${esc(anrede)}</p>
+        ${nachricht
+          ? `<p style="margin:0 0 16px 0;white-space:pre-wrap;">${esc(nachricht)}</p>`
+          : `<p style="margin:0 0 16px 0;">in der Lernumgebung steht ein neues Thema bereit:</p>`}
+        ${beschreibung ? `<table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border-left:4px solid ${FARBE.dark};">
+          <tr><td style="padding:14px 18px;color:#374151;">${esc(beschreibung)}</td></tr></table>` : ''}
+      </td></tr>
+      <tr><td style="padding:24px 40px 32px 40px;">
+        <a href="${link}" style="background:${FARBE.dark};color:#ffffff;text-decoration:none;padding:12px 22px;display:inline-block;font-weight:bold;">In der Lernumgebung ansehen</a>
+        <p style="margin:14px 0 0 0;font-size:12px;color:#6b7280;">Oder im Tool auf „Learning-Plattform“ – der Eintrag steht in der Liste rechts.</p>
+      </td></tr>
+      <tr><td style="padding:16px 40px;background:#f8fafc;border-top:1px solid #e5e7eb;font-size:11px;color:#9ca3af;">
+        ${esc(betreiber.nameLong || MARKE)}${absender ? ` · Hinweis von ${esc(absender)}` : ''}
+      </td></tr>
+    </table>
+  </td></tr></table>
+</body></html>`
+
+    // Leerzeilen trennen die Abschnitte - sie duerfen nicht weggefiltert
+    // werden, sonst ist die Textfassung eine Wand aus Zeilen.
+    const text = (anrede) => [
+      anrede,
+      '',
+      nachricht || 'in der Lernumgebung steht ein neues Thema bereit:',
+      '',
+      titel + (kategorie ? ` (${kategorie})` : ''),
+      ...(beschreibung ? [beschreibung] : []),
+      '',
+      `Ansehen: ${link}`,
+      ...(absender ? ['', `Hinweis von ${absender}`] : []),
+    ].join('\n')
+
+    const verschickt = []
+    const fehler = []
+    for (const e of empfaenger) {
+      const anrede = `Hallo ${e.name.split(' ')[0] || e.name},`
+      try {
+        await mailer.sendMail({ from, to: e.email, subject: `Neu in der Lernumgebung: ${titel}`,
+                                html: html(anrede), text: text(anrede) })
+        verschickt.push(e.name)
+      } catch (err) {
+        fehler.push(`${e.name}: ${err.message}`)
+      }
+    }
+
+    logEvent('LEARNING_HINWEIS', req, `id=${id} an=${verschickt.length}`)
+    res.json({ ok: true, verschickt, fehler, ohneAdresse })
   } catch (e) { res.status(500).json({ error: e.message }) }
 })
 

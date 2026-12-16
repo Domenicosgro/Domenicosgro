@@ -117,6 +117,39 @@ const gleich = (name, ist, soll) =>
   // werden koennen - eine ohne Darstellung waere ein leerer Eintrag.
   gleich('nur bekannte Anleitungen', l.MITGELIEFERT.map(x => x.id), ['anleitung:handy'])
 
+  // ── Hinweis aus der Lernumgebung ───────────────────────────────────────
+  console.log('\nHinweis verschicken')
+  const { waehleEmpfaenger } = require(path.join(__dirname, '..', 'server', 'lernHinweis.js'))
+  const team = [
+    { username: 'am', display_name: 'Anna Maurer',  email: 'anna@example.test' },
+    { username: 'bk', display_name: 'Bert Kessler', email: 'bert@example.test' },
+    { username: 'cs', display_name: 'Carla Soltau', email: '' },
+    { username: 'dz', display_name: 'Dirk Zander',  email: 'ANNA@example.test' },
+    { username: 'ep', display_name: 'Eva Prinz',    email: 'keine-adresse' },
+  ]
+  const r = waehleEmpfaenger(['am', 'bk'], team)
+  gleich('zwei Empfaenger', r.empfaenger.map(e => e.email), ['anna@example.test', 'bert@example.test'])
+  gleich('mit Anzeigenamen', r.empfaenger[0].name, 'Anna Maurer')
+
+  // Der Browser schickt Namen, nicht Adressen. Eine mitgeschickte fremde
+  // Adresse darf niemals angeschrieben werden - sonst verschickt das Haus
+  // Post an beliebige Empfaenger.
+  const fremd = waehleEmpfaenger(['am', 'fremder@beispiel.de', 'gibtsnicht'], team)
+  gleich('nur bekannte Benutzer', fremd.empfaenger.map(e => e.email), ['anna@example.test'])
+  gleich('der Rest wird gemeldet', fremd.unbekannt.sort(), ['fremder@beispiel.de', 'gibtsnicht'])
+
+  const ohne = waehleEmpfaenger(['cs', 'ep'], team)
+  gleich('ohne Adresse: keine Mail', ohne.empfaenger.length, 0)
+  gleich('aber beide genannt', ohne.ohneAdresse, ['Carla Soltau', 'Eva Prinz'])
+
+  // Zwei Konten, eine Adresse: eine Mail, nicht zwei gleiche.
+  const doppelt = waehleEmpfaenger(['am', 'dz'], team)
+  gleich('Adresse nur einmal', doppelt.empfaenger.length, 1)
+
+  gleich('leere Auswahl', waehleEmpfaenger([], team).empfaenger.length, 0)
+  gleich('Unfug statt Liste', waehleEmpfaenger(null, null).empfaenger.length, 0)
+  gleich('leere Namen fliegen raus', waehleEmpfaenger(['', '  '], team).unbekannt.length, 0)
+
   console.log(`\n${gruen} gruen, ${rot} rot`)
   process.exit(rot ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })

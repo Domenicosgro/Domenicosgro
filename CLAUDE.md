@@ -265,7 +265,7 @@ Domenicosgro/
 │   ├── pruefe-fotoablage.js       # 30 Prüfungen der Fotoablage (ohne NAS)
 │   ├── pruefe-baustelle.js        # 93 Prüfungen der Baustellen-Fassade (ohne NAS, ohne Browser)
 │   ├── pruefe-offline.js          # 42 Prüfungen: Abschrift aufs Gerät, Planseiten, Fehlertext
-│   ├── pruefe-anleitung.js        # 31 Prüfungen: Schritte „App aufs Handy" + Druckblatt
+│   ├── pruefe-anleitung.js        # 52 Prüfungen: „App aufs Handy", Druckblatt, Hinweis-Empfänger
 │   └── pruefe-maengel.js          # 37 Prüfungen des Rückkanals (Mängel und Notizaufgaben)
 │
 └── electron/                      # Desktop-Variante (optional)
@@ -895,6 +895,34 @@ Testlauf ohne NAS und Browser: `npm run pruefe:baustelle` (93 Prüfungen –
 Datensparsamkeit von Projekt- und Planliste, Fenster, Sperrgründe,
 Feld-Weißliste, Fotomischung, Doppelsendung, Anhanggrenzen, Projektgrenze,
 Mängelrechte, Pin-Grenzen, „keine weiteren Routen").
+
+### Hinweis aus der Lernumgebung (16.12.2026)
+Knopf **„Hinweis verschicken"** an jedem Eintrag der Lernplattform (nur
+Administratoren). Route `POST /api/learning-videos/:id/hinweis`,
+Empfängerauswahl in `server/lernHinweis.js`.
+
+Kein Zugang, keine Freischaltung, kein Fortschritt: eine Nachricht, dass es
+dieses Thema gibt. Empfänger sind die Leute mit einem Konto – nur die können
+den Link überhaupt öffnen.
+
+**Der Browser schickt Benutzernamen, keine Adressen.** Die Adresse holt der
+Server aus der Benutzerverwaltung. Säße sie im Aufruf, könnte ein
+manipulierter Aufruf jede beliebige Adresse anschreiben lassen – mit dem
+Postfach des Hauses als Absender. Deshalb steht die Auswahl in einem eigenen
+Modul und wird geprüft.
+
+Wer keine Adresse hinterlegt hat, wird **genannt** statt stillschweigend
+weggelassen. Sonst glaubt der Absender, alle hätten den Hinweis.
+
+Titel und Beschreibung mitgelieferter Anleitungen kommen vom Client: sie
+stehen in `src/lernInhalte.js` und damit **nicht im Server-Image** (das
+enthält nur `server/` und `dist/`). Bei hochgeladenen Videos gewinnt der
+Datensatz – was in der Datenbank steht, ist stärker als was der Browser
+schickt.
+
+Der Link in der Mail endet auf `#lernen`; `App.jsx` öffnet damit direkt die
+Lernplattform und räumt den Anker wieder weg (sonst springt ein Neuladen
+erneut dorthin).
 
 ### Anleitung „App aufs Handy" (16.12.2026)
 `src/handyAnleitung.js` (Schritte + Blatt), `src/components/HandyAnleitung.jsx`

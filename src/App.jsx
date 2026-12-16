@@ -262,6 +262,16 @@ export default function App() {
     return () => obs.disconnect()
   }, [])
 
+  // ── Direkter Weg aus einer Hinweis-Mail ───────────────────────────────────
+  // „.../#lernen" landet in der Lernplattform statt auf der Startseite. Der
+  // Anker wird danach entfernt, sonst springt ein Neuladen wieder dorthin.
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    if (window.location.hash !== '#lernen') return
+    setView('learning')
+    window.history.replaceState(null, '', window.location.pathname + window.location.search)
+  }, [])
+
   // ── Electron menu wiring ──────────────────────────────────────────────────
   useEffect(() => {
     if (!isElectron) return
