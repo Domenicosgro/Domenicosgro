@@ -219,6 +219,8 @@ const flach = (s) => String(s)
   // Uebersicht der Anleitungen beide Fragen auf sich, weil ihre Tabelle die
   // Fachwoerter aller Themen wiederholte.
   findet('Wie erzeuge ich eine Excel-Liste der Mängel?', 'Die Mängelliste als Excel-Mappe erzeugen')
+  findet('Woher kommt das Logo im Protokoll?', 'Woher das Logo im Dokument kommt')
+  findet('Wie ändere ich das Büro-Logo?', 'Woher das Logo im Dokument kommt')
   findet('Zählt die Mängelliste mit, wenn ich in Excel eine Zeile nachtrage?',
          'Die Mängelliste als Excel-Mappe erzeugen')
   findet('Warum steht vorbehalten rot?', 'Die Mängelliste als Excel-Mappe erzeugen')

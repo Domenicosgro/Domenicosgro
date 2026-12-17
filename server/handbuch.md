@@ -1168,6 +1168,23 @@ ein Blatt mit allen Markern. Die Marker tragen die **Mangelnummer** („M12"),
 darunter steht, zu welcher Maßnahme sie gehören. Gefärbt wird nach dem Stand
 der Maßnahme. Der Plan wird im Ausdruck nie über zwei Seiten geteilt.
 
+### Woher das Logo im Dokument kommt
+
+Protokolle, Notizen, Mängellisten und die Excel-Mappe tragen oben links das
+**Büro-Logo**. Es wird in dieser Reihenfolge gesucht:
+
+1. das **Projekt-Logo**, falls im Projekt eines hinterlegt ist
+   (Projekt-Verwaltung → Projekt-Logos → Büro-Logo),
+2. sonst die **Vorgabe des Betreibers**, die mit dem Programm ausgeliefert
+   wird.
+
+Rechts daneben steht das **Auftraggeber-Logo**, wenn im Projekt eines
+hinterlegt ist. Es ist vom Büro-Logo unabhängig.
+
+Ein Projekt-Logo lohnt sich nur, wenn dieses eine Projekt ein anderes Logo
+tragen soll als der Rest, etwa bei einer Arbeitsgemeinschaft. Sonst lässt man
+das Feld leer, dann gilt überall dieselbe Vorgabe.
+
 ### Die Mängelliste als Excel-Mappe erzeugen
 
 Eine Excel-Liste der Mängel erzeugen Sie im Fenster „Mängelliste" unten

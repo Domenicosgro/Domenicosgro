@@ -269,6 +269,8 @@ Domenicosgro/
 │   ├── pruefe-notizimport.js     # 72 Prüfungen: Mitschrift/Fremdprotokoll in eine Notiz
 │   ├── pruefe-zustaendige.js    # 107 Prüfungen: mehrere Zuständige mit je eigener Frist
 │   ├── pruefe-excel.js          # 100 Prüfungen: die Excel-Mappe, mit fremdem Leser gegengelesen
+│   ├── pruefe-logo.mjs          # 15 Prüfungen: Büro-Logo, Vorgabe und PDF-Einbettung
+│   ├── logo-einbetten.mjs       # erzeugt src/assets/logoBuero.js aus dem PNG
 │   ├── pruefe-lernen.js          # 124 Prüfungen: die mitgelieferten Anleitungen UND ihre
 │   │                             #   Übereinstimmung mit dem Handbuch (= dem KI-Assistenten)
 │   └── pruefe-maengel.js          # 37 Prüfungen des Rückkanals (Mängel und Notizaufgaben)
@@ -969,6 +971,48 @@ Prüflauf deshalb festhält:
 - **Auf dem iPhone nur Safari.** Chrome legt dort kein Symbol an.
 - **Ohne VPN lädt von der Baustelle aus gar nichts.** Steht ganz oben, nicht
   als Fußnote.
+
+### Büro-Logo: Vorgabe statt localStorage (17.12.2026)
+`src/assets/logo-buero.png` (Quelle), `src/assets/logoBuero.js` (erzeugt),
+`src/hooks/useLogo.js`, `npm run logo:einbetten`, `npm run pruefe:logo`.
+
+**Der Befund, der dahinter steckt:** Das Büro-Logo lag ausschließlich im
+`localStorage` jedes einzelnen Browsers, unter `bb_logo_v1` – und es gab
+**keine Oberfläche, um es zu ändern**. `updateLogo` und `clearLogo` wurden in
+`App.jsx` zwar herausgezogen, aber an keine Komponente weitergereicht. Wer
+dort noch das alte GHBA-Logo stehen hatte, bekam es in jedem Projekt ohne
+eigenes Logo gedruckt, ohne Möglichkeit, das abzustellen. Auf der NAS traf
+das 20 von 23 Projekten.
+
+Jetzt gilt: nichts hinterlegt → **Vorgabe des Betreibers**, eigenes Logo →
+dieses, ausdrücklich leer → keins. Die Regel steht als `logoAus()` getrennt
+von React, damit sie prüfbar ist.
+
+**Warum ein erzeugtes Modul und kein Import:** Die Vorgabe muss eine
+`data:`-Adresse sein, denn die PDF-Erzeugung braucht die Bytes – `pdf-lib`
+bettet ein Bild nur aus base64 ein, eine gewöhnliche Adresse könnte es nicht
+lesen. **Vite 5 kennt `?inline` für Bilder noch nicht** (erst Vite 6), und
+`assetsInlineLimit` hochzusetzen würde auch alles andere einbetten. Ein
+Import aus `public/` bleibt ohnehin eine Adresse. Also erzeugt
+`npm run logo:einbetten` das Modul, und der Prüflauf vergleicht es mit dem
+PNG – sonst fällt ein vergessenes Neuerzeugen erst auf, wenn ein Protokoll
+das alte Logo trägt.
+
+**Der Schlüssel heißt `bb_logo_v2`.** Ein neuer Schlüssel lässt jeden Browser
+einmal bei der Vorgabe anfangen; sonst hätte jeder Einzelne sein altes Logo
+behalten, und abstellen kann es niemand. Wer ein eigenes Logo hinterlegt
+hatte, legt es einmal neu an.
+
+**Das Logo selbst:** der offizielle Komplizen-Schriftzug mit Zusatz, aus
+`public/Logo_Komplizen_sky1.png` in die Markenfarbe Night umgefärbt (#1A1B39,
+verlustfrei aus `komplizen_primary_night_transparent.png` der Marken-CI
+nachgemessen), durchsichtiger Hintergrund, 1200 px breit, 60 KB. Die Vorgaben
+sind die von Komplizen, wie bei `brand.js` auch – ein anderes Büro lädt sein
+eigenes hoch.
+
+**In der Datenbank** tragen jetzt alle drei Projekte mit eigenem Büro-Logo
+dasselbe Bild (vorher: zwei GHBA-Logos und ein 1,4 MB großes JPEG).
+Auftraggeber-Logos (`clientLogo`) wurden nicht angefasst.
 
 ### Die Mängelliste als Excel-Mappe (17.12.2026)
 `server/maengelExcel.js` (die Mappe), Route `POST /api/projects/:id/maengelliste.xlsx`,
