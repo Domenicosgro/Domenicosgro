@@ -732,6 +732,58 @@ das Feld leer, ändert sich nichts gegenüber früher.
 Ganz unten steht in einer Zeile, an wen die Notiz wirklich geht. Lesen Sie die
 vor dem Senden.
 
+### Eine Mitschrift in die Notiz einlesen
+
+Unter der Notiz steht **„Einlesen"**. Damit kommt ein Besprechungstext in die
+Notiz, statt abgetippt zu werden — eine Mitschrift der eigenen Besprechung
+oder das Protokoll eines anderen Büros. Zwei Quellen stehen oben zur Wahl, und die
+Wahl ist keine Förmlichkeit — die beiden bedeuten Verschiedenes:
+
+| Quelle | was es ist | Dateien |
+|---|---|---|
+| **Mitschrift** | das Transkript der eigenen Besprechung | `.vtt` aus Teams, Textdatei, oder eingefügt |
+| **Fremdes Protokoll** | das Protokoll eines anderen Büros | PDF, Textdatei, oder eingefügt |
+
+Nach dem Auswerten steht jeder gefundene Punkt in einer Liste, und je Punkt
+entscheiden Sie mit drei Knöpfen, wohin er geht:
+
+- **Inhalt** — er wird ein Absatz im Text der Notiz.
+- **Aufgabe** — er wird eine Zeile in „Punkte dieser Notiz", mit Zuständigem
+  und Frist, soweit beides im Text stand.
+- **Weglassen** — er kommt nicht in die Notiz.
+
+Vorgeschlagen ist: Was jemand tun soll, wird eine Aufgabe; alles andere wird
+Inhalt. Das ist ein Vorschlag und keine Entscheidung.
+
+**Angehängt, nie ersetzt.** Was in der Notiz steht, hat jemand geschrieben —
+das Einlesen schreibt darunter weiter und überschreibt nichts. Auch die
+Nummern der vorhandenen Punkte laufen weiter. Zweimal einlesen geht deshalb
+gefahrlos.
+
+**Die Herkunft steht im Text.** Über dem eingelesenen Teil steht, woher er
+kommt — bei einem fremden Protokoll ausdrücklich der Satz, dass es die
+Wiedergabe eines Dritten ist und keine eigene Feststellung:
+
+> **Aus: Protokoll der TGA-Besprechung, Nr. 12 vom 02.12.2026**
+> *Wiedergabe des Protokolls eines Dritten, keine eigene Feststellung.
+> Verfasser: A. Meyer. Eingelesen am 17.12.2026.*
+
+Das ist kein Schmuck. Eine Aktennotiz wird gedruckt, verschickt und
+abgeheftet; wer sie in zwei Jahren liest, muss sehen, was eigene Feststellung
+ist und was das andere Büro protokolliert hat. Bei der eigenen Mitschrift
+steht dieser Satz nicht — dort steht die Datei und das Datum des Einlesens.
+
+Bezeichnung, Nummer, Datum und Verfasser des fremden Protokolls liest das Tool
+aus dem Kopf des Dokuments und zeigt sie vor dem Auswerten zum Ändern.
+
+**Der Text verlässt das Haus nicht.** Das PDF wird im Browser gelesen; an die
+KI-Rechner im Büro geht nur der fertige Text, nicht an einen Dienst im Netz.
+
+> **Ein eingescanntes PDF hat keine Textebene.** Dann sagt das Fenster das
+> sofort, statt eine leere oder erfundene Liste zu liefern — es hilft nur,
+> den Inhalt einzufügen. **Word-Dateien** kann das Tool nicht lesen; aus Teams
+> passt `.vtt`, sonst als PDF speichern.
+
 ### Punkte in einer Notiz (Akten- und Telefonnotizen)
 
 Unter dem Inhalt einer Notiz steht **„Punkte dieser Notiz"** — eine Tabelle:

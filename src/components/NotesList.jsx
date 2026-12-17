@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react'
 import { ArrowLeft, Plus, Trash2, Send, Mail, Phone, ChevronDown, Printer,
          FileText, Phone as PhoneIcon, Users, Search, X, Check, Loader,
-         LayoutTemplate, Save, AlertCircle, AlertTriangle } from 'lucide-react'
+         LayoutTemplate, Save, AlertCircle, AlertTriangle, Upload } from 'lucide-react'
 import { formatDate, NOTE_TYPES, NOTE_TEMPLATES, emptyNote, uid,
          applyNoteTemplate, noteToTemplate } from '../utils'
 import RichTextEditor from './RichTextEditor'
 import NoteTasks from './NoteTasks'
+import NotizImportModal from './NotizImportModal'
+import { notizErgaenzen } from '../notizImport'
 import { buildNotePdf } from '../notePdf'
 import { seitenAufteilen, blattBreite, fussCss } from '../druckSeiten'
 import ContactAutocomplete from './ContactAutocomplete'
@@ -746,6 +748,9 @@ function NoteEditor({ note, contacts, allContacts, projectName, logoDataUrl, cli
 
   // Teilnehmer aus Kontakten (Projektkontakte + Kontaktdatenbank, dedupliziert)
   const [vorlagenOffen, setVorlagenOffen] = useState(false)
+  // Einlesen einer Mitschrift oder eines fremden Protokolls in diese Notiz.
+  const [importOffen,  setImportOffen]  = useState(false)
+  const [importMeldung, setImportMeldung] = useState('')
   // Gedruckt wird mit einem Klick im zuletzt gewählten Format; der Pfeil daneben
   // öffnet die Wahl. Niemand soll vor jedem Ausdruck gefragt werden.
   const [druckFormat,  setDruckFormat]  = useState(gemerktesFormat)
@@ -936,6 +941,13 @@ function NoteEditor({ note, contacts, allContacts, projectName, logoDataUrl, cli
           </button>
           <button
             className="btn-secondary flex items-center gap-1 text-sm"
+            onClick={() => setImportOffen(true)}
+            title="Eine Mitschrift oder ein fremdes Protokoll in diese Notiz einlesen"
+          >
+            <Upload size={14} /> Einlesen
+          </button>
+          <button
+            className="btn-secondary flex items-center gap-1 text-sm"
             onClick={onSendEmail}
             title="Notiz per E-Mail senden"
           >
@@ -1001,6 +1013,34 @@ function NoteEditor({ note, contacts, allContacts, projectName, logoDataUrl, cli
           onSpeichern={(name) => onVorlageSpeichern(note, name)}
           onLoeschen={onVorlageLoeschen}
           onClose={() => setVorlagenOffen(false)} />
+      )}
+
+      {importOffen && (
+        <NotizImportModal
+          projektId={note.projectId || null}
+          betreff={note.subject || ''}
+          note={note}
+          onApply={({ punkte, ziele, quelle, kopf, dateiName }) => {
+            const patch = notizErgaenzen({ note, punkte, ziele, quelle, kopf, dateiName })
+            if (!patch) return
+            const { zahlInhalt, zahlAufgaben, ...felder } = patch
+            onUpdate(note.id, felder)
+            setImportOffen(false)
+            setImportMeldung(
+              [zahlInhalt ? `${zahlInhalt} in den Inhalt` : null,
+               zahlAufgaben ? `${zahlAufgaben} als ${zahlAufgaben === 1 ? 'Aufgabe' : 'Aufgaben'}` : null]
+                .filter(Boolean).join(', ') + ' übernommen.')
+          }}
+          onClose={() => setImportOffen(false)} />
+      )}
+
+      {importMeldung && (
+        <div className="flex items-center justify-between gap-2 text-sm text-green-800 bg-green-50 border border-green-200 px-3 py-2">
+          <span>{importMeldung}</span>
+          <button className="btn-ghost p-1 text-green-700" onClick={() => setImportMeldung('')}>
+            <X size={14} />
+          </button>
+        </div>
       )}
     </div>
   )

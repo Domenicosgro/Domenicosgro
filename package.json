@@ -27,7 +27,8 @@
     "pruefe:mangelanzeige": "node scripts/pruefe-mangelanzeige.js",
     "pruefe:offline": "node scripts/pruefe-offline.js",
     "pruefe:anleitung": "node scripts/pruefe-anleitung.js",
-    "pruefe:lernen": "node scripts/pruefe-lernen.js"
+    "pruefe:lernen": "node scripts/pruefe-lernen.js",
+    "pruefe:notizimport": "node scripts/pruefe-notizimport.js"
   },
   "dependencies": {
     "@azure/msal-node": "^5.2.2",

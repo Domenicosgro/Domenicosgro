@@ -266,6 +266,7 @@ Domenicosgro/
 │   ├── pruefe-baustelle.js        # 93 Prüfungen der Baustellen-Fassade (ohne NAS, ohne Browser)
 │   ├── pruefe-offline.js          # 42 Prüfungen: Abschrift aufs Gerät, Planseiten, Fehlertext
 │   ├── pruefe-anleitung.js        # 53 Prüfungen: „App aufs Handy", Druckblatt, Hinweis-Empfänger
+│   ├── pruefe-notizimport.js     # 72 Prüfungen: Mitschrift/Fremdprotokoll in eine Notiz
 │   ├── pruefe-lernen.js          # 124 Prüfungen: die mitgelieferten Anleitungen UND ihre
 │   │                             #   Übereinstimmung mit dem Handbuch (= dem KI-Assistenten)
 │   └── pruefe-maengel.js          # 37 Prüfungen des Rückkanals (Mängel und Notizaufgaben)
@@ -966,6 +967,61 @@ Prüflauf deshalb festhält:
 - **Auf dem iPhone nur Safari.** Chrome legt dort kein Symbol an.
 - **Ohne VPN lädt von der Baustelle aus gar nichts.** Steht ganz oben, nicht
   als Fußnote.
+
+### In eine Notiz einlesen: Mitschrift und fremdes Protokoll (17.12.2026)
+`src/notizImport.js` (die Umwandlung), `src/components/NotizImportModal.jsx`
+(der Dialog), Prüflauf `npm run pruefe:notizimport` (72 Prüfungen).
+
+Der Knopf **„Einlesen"** steht in der Fußzeile der Notiz, neben „Vorlage".
+Zwei Quellen, oben zur Wahl:
+
+| Quelle | Route | Dateien |
+|---|---|---|
+| Mitschrift | `/api/termine/mitschrift` | .vtt, .txt, eingefügt |
+| Fremdes Protokoll | `/api/fremdprotokoll/lesen` | PDF (pdfjs im Browser), .txt, eingefügt |
+
+**Beide Serverwege waren schon da** – vom Protokoll. Neu ist allein das Ziel:
+Eine Notiz hat keine Punkteliste, sondern einen Inhalt (HTML) und Aufgaben.
+Je Punkt wird deshalb entschieden: **Inhalt**, **Aufgabe** oder **Weglassen**.
+Vorgeschlagen ist Maßnahme → Aufgabe, alles andere → Inhalt.
+
+Drei Entscheidungen, die man sehen sollte:
+
+1. **Die Herkunft steht im Text, nicht in einer Verknüpfung.** Eine Notiz wird
+   gedruckt, verschickt und abgeheftet; wer sie in zwei Jahren liest, muss
+   sehen, was eigene Feststellung ist. Beim fremden Protokoll steht deshalb
+   ausdrücklich „Wiedergabe des Protokolls eines Dritten, keine eigene
+   Feststellung" – bei der eigenen Mitschrift wäre dieser Satz falsch, dort
+   stehen Datei und Datum des Einlesens.
+
+2. **Angehängt, nie ersetzt.** Was in der Notiz steht, hat jemand geschrieben.
+   Auch die Aufgabennummern laufen weiter. Zweimal einlesen geht gefahrlos,
+   jedes Mal mit eigener Herkunftszeile.
+
+3. **Alles aus dem Dokument wird entschärft** (`escapeHtml`), auch die
+   Kopfdaten. Der Inhalt einer Notiz ist HTML; ein `<script>` aus einem
+   fremden PDF darf dort kein Skript werden.
+
+**Zwei Fehler, die erst der Durchlauf im Browser gezeigt hat** (beide stehen
+jetzt als Prüfung fest):
+
+- **Die beiden Routen benennen die Maßnahme verschieden.** Die Mitschrift gibt
+  `art: 'massnahme'`, das fremde Protokoll `massnahme: true`
+  (`server/fremdprotokoll.js`). Gelesen wurde nur `art` – eine Maßnahme aus
+  einem fremden Protokoll war damit als Fließtext vorgeschlagen statt als
+  Aufgabe. Die Prüfungen auf der eigenen Datenform hätten das nie gefunden.
+- **Die Nummer stand doppelt.** Die aus dem Dokument gelesene Bezeichnung
+  enthält sie oft schon („Protokoll der TGA-Besprechung Nr. 12"), dahinter kam
+  noch einmal „Nr. 12". Steht sie schon drin, entfällt sie; das Komma steht nur
+  vor einer Nummer, nicht vor einem alleinstehenden Datum.
+
+**Die Überschrift im Handbuch musste zweimal geschrieben werden.** Die erste
+Fassung hieß „In die Notiz einlesen: Mitschrift oder fremdes Protokoll" – und
+gewann damit die Frage „Wie binde ich ein fremdes Protokoll ein?" gegen das
+Kapitel über das Protokoll selbst. Gefunden hat das `pruefe:lernen`, einen Tag
+nachdem es gebaut wurde. Sie heißt jetzt „Eine Mitschrift in die Notiz
+einlesen"; vier Fragen stehen als Prüfung fest, zwei davon solche, die dieser
+Abschnitt NICHT bekommen darf.
 
 ### Vier weitere Anleitungen in der Lernumgebung (16.12.2026)
 `src/anleitungen.js` (Schritte + Blatt), `src/components/AnleitungSpieler.jsx`
