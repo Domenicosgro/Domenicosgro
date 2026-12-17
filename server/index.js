@@ -41,6 +41,7 @@ const auth        = require('./auth')
 const attachments = require('./attachments')
 const lernHinweis = require('./lernHinweis')
 const mailer      = require('./mailer')
+const maengelExcel = require('./maengelExcel')
 const { synologyAuth, listSynologyUsers } = require('./synologyAuth')
 
 const app      = express()
@@ -1891,6 +1892,50 @@ function mountProjectStore(route, store, label) {
 }
 mountProjectStore('diary',   db.diaryEntries, 'diary')
 mountProjectStore('defects', db.defects,      'defect')
+
+// ── Mängelliste als Excel-Mappe ──────────────────────────────────────────────
+//
+// POST statt GET, weil die Mappe genau die Mängel enthalten soll, die der
+// Bearbeiter gerade vor sich hat: Umfang und Gliederung stellt er im Dialog
+// ein. Geschickt werden nur die KENNUNGEN - die Inhalte holt der Server aus
+// seiner eigenen Datenbank, damit über den Aufruf nichts in die Mappe
+// geschrieben werden kann, was nicht im Projekt steht.
+//
+// Das Büro-Logo liegt im Browser (localStorage), nicht auf dem Server.
+// Deshalb darf es mitkommen - es landet ausschließlich in der Datei, die
+// derselbe Browser gleich wieder herunterlädt.
+app.post('/api/projects/:id/maengelliste.xlsx', requireAuth, writeLimiter,
+  express.json({ limit: '8mb' }), async (req, res) => {
+  try {
+    const project = getAccessibleProject(req, res)
+    if (!project) return
+
+    const alle = db.defects.list().filter(d => d.projectId === req.params.id)
+    const ids  = Array.isArray(req.body?.ids) ? req.body.ids : null
+    const maengel = ids
+      ? alle.filter(d => ids.includes(d.id))
+      : alle
+
+    const gliederung = ['nummer', 'firma', 'plan'].includes(req.body?.gliederung)
+      ? req.body.gliederung : 'nummer'
+
+    // Projekt-Logo schlägt das Browser-Logo, wie überall sonst im Tool auch.
+    const bueroLogo = project.logo || (typeof req.body?.bueroLogo === 'string' ? req.body.bueroLogo : '')
+
+    const buf = await maengelExcel.maengelMappe({
+      projektName: project.name || '',
+      maengel, gliederung,
+      bueroLogo,
+      agLogo: project.clientLogo || '',
+    })
+    const name = maengelExcel.dateiname(project.name || '')
+    res.setHeader('Content-Type',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    res.setHeader('Content-Length', buf.length)
+    res.setHeader('Content-Disposition', `attachment; filename="${name}"`)
+    res.send(buf)
+  } catch (e) { res.status(500).json({ error: e.message }) }
+})
 
 // ── Mängelanzeige an die Firma (Mail mit Planausschnitt) ─────────────────────
 // Warum nicht mehr „mailto": server/mangelanzeige.js

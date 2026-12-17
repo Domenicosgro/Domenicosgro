@@ -268,6 +268,7 @@ Domenicosgro/
 │   ├── pruefe-anleitung.js        # 53 Prüfungen: „App aufs Handy", Druckblatt, Hinweis-Empfänger
 │   ├── pruefe-notizimport.js     # 72 Prüfungen: Mitschrift/Fremdprotokoll in eine Notiz
 │   ├── pruefe-zustaendige.js    # 107 Prüfungen: mehrere Zuständige mit je eigener Frist
+│   ├── pruefe-excel.js          # 100 Prüfungen: die Excel-Mappe, mit fremdem Leser gegengelesen
 │   ├── pruefe-lernen.js          # 124 Prüfungen: die mitgelieferten Anleitungen UND ihre
 │   │                             #   Übereinstimmung mit dem Handbuch (= dem KI-Assistenten)
 │   └── pruefe-maengel.js          # 37 Prüfungen des Rückkanals (Mängel und Notizaufgaben)
@@ -968,6 +969,63 @@ Prüflauf deshalb festhält:
 - **Auf dem iPhone nur Safari.** Chrome legt dort kein Symbol an.
 - **Ohne VPN lädt von der Baustelle aus gar nichts.** Steht ganz oben, nicht
   als Fußnote.
+
+### Die Mängelliste als Excel-Mappe (17.12.2026)
+`server/maengelExcel.js` (die Mappe), Route `POST /api/projects/:id/maengelliste.xlsx`,
+Prüflauf `npm run pruefe:excel` (100 Prüfungen). Vorgabe: die Spezifikation
+aus `Maengelliste-Excel-Export.md`.
+
+Die Mappe löst den handgeschriebenen Schreiber ab (`src/xlsx.js` und
+`src/maengelExcel.js` sind entfallen). Sie trägt jetzt Logos, eine Zählformel,
+bedingte Formatierung, fixierte Überschriften, Autofilter, Drucklayout und
+Fußzeile. **Das von Hand als OOXML zu schreiben ist die eine Sache, es in
+jedem Excel ohne Reparaturhinweis zu öffnen die andere** — deshalb `exceljs`,
+und deshalb auf dem Server statt im Browser (die Bibliothek wiegt im Bündel
+rund ein Megabyte).
+
+**Drei Dinge, die man wissen sollte:**
+
+1. **`exceljs` muss in `server/package.json` stehen, nicht nur in der
+   Wurzel.** Das Docker-Abbild installiert aus `server/package.json`
+   (Dockerfile, Zeile 37). Was dort fehlt, fällt erst nach dem Deploy auf, und
+   dann startet der Server gar nicht. Eine Wache im Prüflauf geht jetzt alle
+   `require()` der Serverdateien durch.
+2. **`exceljs` schleppt `unzipper` mit**, das eine bekannte Lücke hat
+   (Zip-Slip beim Entpacken, GHSA-2756-j7rr-9464). Wir **schreiben** nur,
+   lesen nie eine fremde Mappe — der Pfad wird also nicht betreten. Trotzdem
+   im Blick behalten.
+3. **Die Route ist POST, nicht GET.** Der Browser schickt nur die
+   **Kennungen** der Mängel, die gerade in der Liste stehen; die Inhalte holt
+   der Server aus seiner eigenen Datenbank. So bekommt die Mappe genau das,
+   was der Bearbeiter sieht, und über den Aufruf lässt sich nichts
+   hineinschreiben, was nicht im Projekt steht.
+
+**Projektname statt drei neuer Felder:** Die Vorgabe will Nummer, Kürzel und
+Bezeichnung getrennt. `projektTeile()` zerlegt stattdessen den vorhandenen
+Namen („427 VIZ Bundeswehrapotheke MKPK"). Drei Felder anzulegen hieße, sie in
+über hundert Projekten nachzupflegen. Folgt ein Name dem Muster nicht, steht
+er vollständig als Bezeichnung da, statt dass geraten wird.
+
+**Bildmaße ohne Abhängigkeit:** Die Vorgabe nennt `image-size`. Gebraucht wird
+nur das Seitenverhältnis, und hochgeladen wird, was ein Browser erzeugt — also
+liest `bildMasse()` PNG-IHDR und JPEG-SOF selbst. Ein Logo, das weder das eine
+noch das andere ist, wird **weggelassen**; ein verzerrtes Bild im Kopf wäre
+schlimmer als keines, und eine zerbrochene Mappe erst recht.
+
+**Das Büro-Logo liegt im Browser**, nicht auf dem Server (`useLogo`,
+localStorage). Deshalb darf es im Aufruf mitkommen — es landet ausschließlich
+in der Datei, die derselbe Browser gleich wieder herunterlädt. Ein
+Projekt-Logo schlägt es, wie überall sonst im Tool.
+
+**Zwei Wortlaute, die auseinandergehen:** In der Mappe heißt „Zur Abnahme" bei
+einem behobenen Mangel schlicht `behoben` (so die Vorgabe), im PDF steht
+`behoben, Abnahme offen`. Die Mappe erklärt es in der Legende im Kopf.
+
+Nebenbei im Handbuch aufgeräumt: Die Tabelle der mitgelieferten Anleitungen
+wiederholte in der Spalte „Worum es geht" die Fachwörter aller fünf Themen und
+zog damit **jede** Sachfrage auf den Abschnitt „Learning-Plattform" — auch
+„Wie erzeuge ich eine Excel-Liste?". Die Spalte sagt jetzt nur noch, wofür
+eine Anleitung gut ist. Sieben Fragen stehen als Prüfung fest.
 
 ### Mehrere Zuständige mit je eigener Frist (17.12.2026)
 `src/zustaendige.js` (Modell und alle Regeln), `src/components/ZustaendigeFeld.jsx`

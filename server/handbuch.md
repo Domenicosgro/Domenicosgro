@@ -1068,7 +1068,7 @@ Zwei Dinge bleiben ausdrücklich Handarbeit:
 Damit läuft die Mängelliste über die ganze Projektlaufzeit mit, ohne doppelte
 Pflege — und ist am Ende das, was der Abnahme beigelegt wird.
 
-### Die Mängelliste als Dokument (Anlage zur Abnahme)
+### Die Mängelliste als PDF erzeugen (Anlage zur Abnahme)
 
 In der Mängelverwaltung oben steht **„Mängelliste"**. Dahinter liegt das
 Dokument, das man einem Abnahmeprotokoll beilegt. Zu entscheiden sind vier
@@ -1168,11 +1168,39 @@ ein Blatt mit allen Markern. Die Marker tragen die **Mangelnummer** („M12"),
 darunter steht, zu welcher Maßnahme sie gehören. Gefärbt wird nach dem Stand
 der Maßnahme. Der Plan wird im Ausdruck nie über zwei Seiten geteilt.
 
-**Mängelliste als Excel:** Im selben Fenster unten links **„Als Excel"**.
-Die Mappe hat eine Zeile je Mangel, Filter in der Kopfzeile und am Ende zwei
-leere Spalten: „Rückmeldung der Firma" und „behoben am". Gedacht ist sie zum
-Hinschicken, Ausfüllen und Zurückschicken. Fotos und Pläne sind nicht drin –
-dafür ist das PDF da.
+### Die Mängelliste als Excel-Mappe erzeugen
+
+Eine Excel-Liste der Mängel erzeugen Sie im Fenster „Mängelliste" unten
+links über **„Als Excel"**.
+Die Mappe hat eine Zeile je Mangel in fünfzehn Spalten, Filter in der
+Kopfzeile, fixierte Überschriften und am Ende zwei leere Spalten:
+„Rückmeldung der Firma" und „behoben am". Gedacht ist sie zum Hinschicken,
+Ausfüllen und Zurückschicken. Fotos und Pläne sind nicht drin – dafür ist das
+PDF da.
+
+Umfang und Gliederung aus dem Fenster gelten auch für die Mappe: Es kommen
+genau die Mängel hinein, die gerade in der Liste stehen, in derselben
+Reihenfolge. Gruppenüberschriften gibt es bewusst nicht, weil eine
+Zwischenzeile Filter und Sortierung zerschießt.
+
+Im Kopf stehen Büro- und Auftraggeber-Logo, der Projektname, das Exportdatum
+und eine **Zählung als Formel**: „12 · offen 5 · behoben 4 · abgenommen 3".
+Weil sie als Formel über 500 Reservezeilen rechnet, zählt sie mit, wenn die
+Firma in Excel eine Zeile nachträgt. Fristen und Daten stehen als echte
+Datumswerte, auch in den leeren Zeilen darunter – sonst kann niemand danach
+sortieren.
+
+Die Spalte **„Zur Abnahme"** wird aus dem Zustand abgeleitet, nicht gepflegt:
+abgenommen bleibt abgenommen, behoben heißt behoben, offen und in Arbeit
+heißen **vorbehalten**. „Vorbehalten" steht rot und fett – das ist die
+Spalte, auf die bei der Begehung jeder zuerst schaut. Die Bewertung, was
+davon ein wesentlicher Mangel ist, bleibt dem Abnahmeprotokoll vorbehalten;
+der Hinweis steht im Kopf der Mappe.
+
+Gedruckt wird quer auf A4, eine Seite breit, die Überschriftenzeile
+wiederholt sich auf jeder Seite, und in der Fußzeile stehen Projekt und
+Seitenzahl. Der Dateiname trägt Projektnummer, Kürzel, Bezeichnung und das
+Datum: `Maengelliste_427_VIZ_Bundeswehrapotheke_MKPK_17.12.2026.xlsx`.
 
 **Mängelanzeige an die Firma:** Beim Mangel auf das Briefsymbol. Empfänger
 kommt aus den Projektkontakten, Betreff und Text lassen sich ändern.
@@ -1280,11 +1308,15 @@ Mitgeliefert sind zurzeit fünf:
 
 | Anleitung | Kategorie | Worum es geht |
 |---|---|---|
-| **Die App aufs Handy holen** | Baustelle | QR-Code scannen, anmelden, Symbol auf den Home-Bildschirm legen — getrennt für iPhone und Android |
-| **Einen Mangel aufnehmen und verorten** | Baustelle | Pläne aus dem Projektordner holen, Mangel erfassen, Pin setzen, ins Protokoll übernehmen |
-| **Mängelliste erzeugen und die Firma anschreiben** | Baustelle | Umfang und Gliederung, Planausschnitte, Planübersicht, Excel und die Mängelanzeige |
-| **Ein Protokoll fortschreiben** | Protokolle | Vorgänger verknüpfen, offene Punkte laufen mit, „Freimelden statt löschen", Gesamtprotokoll |
-| **Ein fremdes Protokoll einbinden** | Protokolle | PDF einlesen, Punkte erkennen, als gekennzeichneten Abschnitt einhängen, einzelne Punkte übernehmen |
+| **Die App aufs Handy holen** | Baustelle | Für alle, die zum ersten Mal mit dem Telefon auf die Baustelle gehen |
+| **Einen Mangel aufnehmen und verorten** | Baustelle | Der Weg von der Begehung bis zum Eintrag im Protokoll |
+| **Mängelliste erzeugen und die Firma anschreiben** | Baustelle | Was vor der Abnahme aus den erfassten Daten wird |
+| **Ein Protokoll fortschreiben** | Protokolle | Wie aus einer Reihe von Sitzungen ein durchgehender Vorgang wird |
+| **Ein fremdes Protokoll einbinden** | Protokolle | Wenn ein anderes Büro protokolliert hat und Sie davon etwas brauchen |
+
+> Die dritte Spalte sagt bewusst nur, wofür eine Anleitung gut ist. Was das
+> Programm an der Stelle kann, steht im jeweiligen Fachabschnitt — sonst
+> zieht diese Übersicht jede Sachfrage auf sich.
 
 Warum gezeichnet und nicht als Bildschirmaufnahme: Eine Aufnahme veraltet
 still. Sie sieht noch richtig aus, wenn der Knopf längst woanders sitzt, und

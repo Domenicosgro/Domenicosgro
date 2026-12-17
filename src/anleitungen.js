@@ -245,7 +245,8 @@ const MAENGELLISTE = {
     },
   ],
   handbuch: [
-    'Die Mängelliste als Dokument (Anlage zur Abnahme)',
+    'Die Mängelliste als PDF erzeugen (Anlage zur Abnahme)',
+    'Die Mängelliste als Excel-Mappe erzeugen',
     'Mängel: Pläne, Ausschnitte und die Anzeige an die Firma',
   ],
   knoepfe: ['Mängelliste', 'Als Excel'],

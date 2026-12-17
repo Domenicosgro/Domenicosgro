@@ -215,6 +215,16 @@ const flach = (s) => String(s)
   findet('Welche Anleitungen gibt es in der Lernumgebung?', 'Learning-Plattform')
   findet('Wie schicke ich einen Hinweis auf ein neues Thema in der Lernumgebung?', 'Learning-Plattform')
   findet('Wie hole ich einen Plan aus der Projektablage?', 'Einen Plan aus der Projektablage holen')
+  // Excel und PDF sind zwei verschiedene Erzeugnisse. Lange zog die
+  // Uebersicht der Anleitungen beide Fragen auf sich, weil ihre Tabelle die
+  // Fachwoerter aller Themen wiederholte.
+  findet('Wie erzeuge ich eine Excel-Liste der Mängel?', 'Die Mängelliste als Excel-Mappe erzeugen')
+  findet('Zählt die Mängelliste mit, wenn ich in Excel eine Zeile nachtrage?',
+         'Die Mängelliste als Excel-Mappe erzeugen')
+  findet('Warum steht vorbehalten rot?', 'Die Mängelliste als Excel-Mappe erzeugen')
+  findet('Wie erzeuge ich die Mängelliste als PDF?', 'Die Mängelliste als PDF erzeugen (Anlage zur Abnahme)')
+  findet('Wie schicke ich eine Mängelanzeige an die Firma?',
+         'Mängel: Pläne, Ausschnitte und die Anzeige an die Firma')
   findet('Wie binde ich ein fremdes Protokoll ein?', 'Ein fremdes Protokoll einbinden')
   findet('Was ist eine Protokollkette?', 'Was ist eine Protokollkette?')
   // Die Gegenprobe zur Abdeckungsregel: Zwei getroffene Wörter stehen vor

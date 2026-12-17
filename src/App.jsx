@@ -1106,6 +1106,7 @@ export default function App() {
       <>
         <MaengelView
           project={project}
+          bueroLogo={logoDataUrl}
           protocols={projectProtos}
           serverUser={effectiveUser}
           onBack={() => setView('project-dashboard')}

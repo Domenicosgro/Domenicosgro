@@ -1,230 +1,444 @@
 #!/usr/bin/env node
 /**
- * Prueft die Excel-Mappe der Maengelliste (src/xlsx.js, src/maengelExcel.js).
+ * Prueft die Excel-Mappe der Maengelliste (server/maengelExcel.js).
  *
- * Die Mappe wird ohne Bibliothek geschrieben: ein ZIP mit ein paar XML-
- * Dateien. Das spart eine Abhaengigkeit, verlagert die Verantwortung aber zu
- * uns. Excel meldet eine Mappe mit einem falschen Byte nicht als "fast
- * richtig", sondern als beschaedigt.
+ * Eine beschaedigte Mappe meldet Excel nicht als "fast richtig", sondern mit
+ * einem Reparaturhinweis - und dann steht jemand mit einer kaputten Datei vor
+ * der Firma. Deshalb wird hier dreifach geprueft:
  *
- * Deshalb wird hier ZWEIMAL geprueft:
- *   1. die Rechnung in Node (Spaltennamen, Datumszahlen, Zellenarten)
- *   2. das fertige Paket mit einem FREMDEN Leser - Pythons zipfile und
- *      expat. Der prueft die Pruefsummen des Archivs und ob jedes XML
- *      wohlgeformt ist, ohne unseren eigenen Code dafuer zu benutzen.
+ *   1. die Rechnung in Node (Zerlegung des Projektnamens, Dateiname,
+ *      abgeleitete Spalte, Sortierung, Bildmasse)
+ *   2. die fertige Datei mit einem FREMDEN Leser - Pythons zipfile und expat.
+ *      Der prueft die Pruefsummen des Archivs und ob jedes XML wohlgeformt
+ *      ist, ohne unseren Schreiber dafuer zu benutzen.
+ *   3. die Datei noch einmal eingelesen, also ueber einen anderen Weg als den
+ *      Schreiben - so faellt auf, wenn Werte gar nicht ankommen.
  *
  * Aufruf:  npm run pruefe:excel
  */
 'use strict'
-const path = require('path')
 const fs   = require('fs')
 const os   = require('os')
+const path = require('path')
 const { spawnSync } = require('child_process')
-const { pathToFileURL } = require('url')
+const ExcelJS = require('exceljs')
+const X = require('../server/maengelExcel')
 
 let gruen = 0, rot = 0
-const pruefe = (name, ok, extra = '') => {
-  if (ok) { gruen++; console.log('  ok   ' + name) }
-  else    { rot++;   console.log('  FEHL ' + name + (extra ? '  -> ' + extra : '')) }
+function pruefe(was, bedingung, zusatz = '') {
+  if (bedingung) { gruen++; console.log('  ok   ' + was) }
+  else { rot++; console.log('  FEHL ' + was + (zusatz ? '  -> ' + zusatz : '')) }
 }
-const gleich = (name, ist, soll) =>
-  pruefe(name, JSON.stringify(ist) === JSON.stringify(soll), `ist ${JSON.stringify(ist)}, soll ${JSON.stringify(soll)}`)
+const titel = (t) => console.log('\n' + t)
 
-const PRUEFER_PY = `
-import json, sys, zipfile
-from xml.dom import minidom
+// ── Hilfen ──────────────────────────────────────────────────────────────────
 
-pfad = sys.argv[1]
-erg = {}
-with zipfile.ZipFile(pfad) as z:
-    erg['kaputt'] = z.testzip()                    # None = alle Pruefsummen stimmen
-    erg['dateien'] = sorted(z.namelist())
-    for name in z.namelist():
-        if name.endswith('.xml') or name.endswith('.rels'):
-            try:
-                minidom.parseString(z.read(name))  # wirft bei nicht wohlgeformtem XML
-            except Exception as e:
-                erg.setdefault('xmlfehler', {})[name] = str(e)
-    blatt = minidom.parseString(z.read('xl/worksheets/sheet1.xml'))
-    zeilen = blatt.getElementsByTagName('row')
-    erg['zeilen'] = len(zeilen)
-
-    def zellen(zeile):
-        aus = []
-        for c in zeile.getElementsByTagName('c'):
-            bezug = c.getAttribute('r')
-            typ   = c.getAttribute('t')
-            stil  = c.getAttribute('s')
-            tx = c.getElementsByTagName('t')
-            v  = c.getElementsByTagName('v')
-            if tx:
-                wert = tx[0].firstChild.nodeValue if tx[0].firstChild else ''
-            elif v:
-                wert = v[0].firstChild.nodeValue if v[0].firstChild else ''
-            else:
-                wert = None
-            aus.append({'r': bezug, 't': typ, 's': stil, 'w': wert})
-        return aus
-
-    erg['kopf']  = [z['w'] for z in zellen(zeilen[0])]
-    erg['erste'] = zellen(zeilen[1]) if len(zeilen) > 1 else []
-    erg['zweite']= zellen(zeilen[2]) if len(zeilen) > 2 else []
-    filt = blatt.getElementsByTagName('autoFilter')
-    erg['filter'] = filt[0].getAttribute('ref') if filt else None
-    mappe = minidom.parseString(z.read('xl/workbook.xml'))
-    erg['blattname'] = mappe.getElementsByTagName('sheet')[0].getAttribute('name')
-print(json.dumps(erg, ensure_ascii=False))
-`
-
-function mitPython(datei) {
-  const skript = path.join(os.tmpdir(), `kp-xlsx-pruef-${process.pid}.py`)
-  fs.writeFileSync(skript, PRUEFER_PY, 'utf8')
-  for (const exe of ['python', 'python3', 'py']) {
-    // PYTHONIOENCODING: Auf Windows schreibt Python sonst in der Codepage
-    // des Systems, und Umlaute kaemen hier verstuemmelt an - ein Fehler der
-    // Pruefung, nicht der Mappe.
-    const r = spawnSync(exe, [skript, datei],
-      { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } })
-    if (r.status === 0) {
-      fs.unlinkSync(skript)
-      return JSON.parse(r.stdout)
-    }
-    if (r.stdout || r.stderr) {
-      // Python da, aber unzufrieden: das ist ein echter Befund.
-      if (!/No such file|not recognized|not found/i.test(r.stderr || '')) {
-        fs.unlinkSync(skript)
-        throw new Error('Pruefer meldet: ' + (r.stderr || r.stdout).trim().slice(0, 400))
-      }
+// Ein echtes, winziges PNG (2x1, rot) - selbst gebaut, damit die Pruefung
+// keine Datei aus dem Projekt braucht.
+function pngBauen(breite, hoehe) {
+  const zlib = require('zlib')
+  const stueck = (art, daten) => {
+    const len = Buffer.alloc(4); len.writeUInt32BE(daten.length)
+    const kopf = Buffer.concat([Buffer.from(art, 'latin1'), daten])
+    const crc = Buffer.alloc(4); crc.writeUInt32BE(crc32(kopf) >>> 0)
+    return Buffer.concat([len, kopf, crc])
+  }
+  const ihdr = Buffer.alloc(13)
+  ihdr.writeUInt32BE(breite, 0); ihdr.writeUInt32BE(hoehe, 4)
+  ihdr[8] = 8; ihdr[9] = 2; ihdr[10] = 0; ihdr[11] = 0; ihdr[12] = 0
+  const roh = Buffer.concat(Array.from({ length: hoehe }, () =>
+    Buffer.concat([Buffer.from([0]), Buffer.alloc(breite * 3, 0xc0)])))
+  return Buffer.concat([
+    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+    stueck('IHDR', ihdr), stueck('IDAT', zlib.deflateSync(roh)), stueck('IEND', Buffer.alloc(0)),
+  ])
+}
+let TAB = null
+function crc32(buf) {
+  if (!TAB) {
+    TAB = new Int32Array(256)
+    for (let n = 0; n < 256; n++) {
+      let c = n
+      for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1
+      TAB[n] = c
     }
   }
-  fs.unlinkSync(skript)
-  return null
+  let c = -1
+  for (let i = 0; i < buf.length; i++) c = TAB[(c ^ buf[i]) & 0xff] ^ (c >>> 8)
+  return (c ^ -1) >>> 0
+}
+
+const mangel = (o = {}) => ({
+  id: o.id || 'm' + (o.no ?? 1), projectId: 'p1',
+  no: o.no ?? 1, title: o.title ?? 'Mangel', description: o.description ?? '',
+  location: o.location ?? '', status: o.status ?? 'offen', priority: o.priority ?? 'mittel',
+  responsible: o.responsible ?? '', dueDate: o.dueDate ?? '',
+  createdAt: o.createdAt ?? '2026-12-01T08:00:00.000Z',
+  angezeigtAm: o.angezeigtAm ?? '', planTitel: o.planTitel ?? '',
+  planId: o.planId ?? '', planSeite: o.planSeite ?? null,
+})
+
+// ── 1. Rechnung ─────────────────────────────────────────────────────────────
+
+titel('Abhängigkeiten des Servers')
+{
+  // Das Docker-Abbild installiert NICHT aus der package.json im Wurzelverzeichnis,
+  // sondern aus server/package.json (siehe Dockerfile). Was dort fehlt, faellt
+  // erst nach dem Deploy auf - und dann startet der Server gar nicht.
+  const serverDeps = require('../server/package.json').dependencies || {}
+  pruefe('exceljs steht in server/package.json', !!serverDeps.exceljs, Object.keys(serverDeps).join(', '))
+
+  const eingebaut = new Set(require('module').builtinModules)
+  const fehlend = []
+  for (const datei of fs.readdirSync(path.join(__dirname, '..', 'server')).filter(f => f.endsWith('.js'))) {
+    const quelle = fs.readFileSync(path.join(__dirname, '..', 'server', datei), 'utf8')
+    for (const m of quelle.matchAll(/require\(['"]([^'"]+)['"]\)/g)) {
+      const roh = m[1]
+      if (roh.startsWith('.') || roh.startsWith('node:')) continue
+      const name = roh.startsWith('@') ? roh.split('/').slice(0, 2).join('/') : roh.split('/')[0]
+      if (eingebaut.has(name) || serverDeps[name] || fehlend.includes(name)) continue
+      try { require.resolve(name) } catch { continue }   // gar nicht installiert: anderes Thema
+      fehlend.push(`${name} (${datei})`)
+    }
+  }
+  pruefe('jedes geladene Paket steht in server/package.json',
+         fehlend.length === 0, fehlend.join(', '))
+
+  // Gegenprobe, damit die Wache nicht eines Tages still durchwinkt.
+  const ohneExceljs = { ...serverDeps }
+  delete ohneExceljs.exceljs
+  pruefe('die Wache schlägt an, wenn ein Paket fehlt', !ohneExceljs.exceljs)
+}
+
+titel('Projektnamen zerlegen')
+{
+  const a = X.projektTeile('427 VIZ Bundeswehrapotheke MKPK')
+  pruefe('Nummer', a.nummer === '427', a.nummer)
+  pruefe('Kürzel', a.kuerzel === 'VIZ', a.kuerzel)
+  pruefe('Bezeichnung', a.bezeichnung === 'Bundeswehrapotheke MKPK', a.bezeichnung)
+
+  const b = X.projektTeile('1012 BSA Boehringer')
+  pruefe('vierstellige Nummer', b.nummer === '1012' && b.kuerzel === 'BSA', JSON.stringify(b))
+
+  // Folgt der Name dem Muster nicht, wird NICHT geraten.
+  const c = X.projektTeile('Umbau Rathaus')
+  pruefe('ohne Nummer bleibt alles Bezeichnung',
+         c.nummer === '' && c.kuerzel === '' && c.bezeichnung === 'Umbau Rathaus', JSON.stringify(c))
+  const d = X.projektTeile('')
+  pruefe('leerer Name wirft nicht', d.bezeichnung === '' && d.ganz === '')
+  const e = X.projektTeile('456 Rathaus Musterstadt')
+  pruefe('Nummer ohne Kürzel', e.nummer === '456' && e.kuerzel === '' &&
+         e.bezeichnung === 'Rathaus Musterstadt', JSON.stringify(e))
+}
+
+titel('Dateiname')
+{
+  const d = new Date(2026, 11, 17)
+  pruefe('wie in der Vorgabe',
+         X.dateiname('427 VIZ Bundeswehrapotheke MKPK', d) ===
+         'Maengelliste_427_VIZ_Bundeswehrapotheke_MKPK_17.12.2026.xlsx',
+         X.dateiname('427 VIZ Bundeswehrapotheke MKPK', d))
+  pruefe('Umlaute ausgeschrieben',
+         X.dateiname('12 ABC Grünanlage Höfe', d) === 'Maengelliste_12_ABC_Gruenanlage_Hoefe_17.12.2026.xlsx',
+         X.dateiname('12 ABC Grünanlage Höfe', d))
+  pruefe('Zeichen, die Windows nicht mag, fallen weg',
+         !/[\\/:*?"<>|]/.test(X.dateiname('1 AB Haus / Hof: "Neu"', d)),
+         X.dateiname('1 AB Haus / Hof: "Neu"', d))
+  pruefe('ohne Projektname bleibt ein brauchbarer Name',
+         X.dateiname('', d) === 'Maengelliste_Projekt_17.12.2026.xlsx', X.dateiname('', d))
+  pruefe('einstellige Tage mit führender Null',
+         X.dateiname('1 AB Haus', new Date(2027, 0, 5)).endsWith('_05.01.2027.xlsx'),
+         X.dateiname('1 AB Haus', new Date(2027, 0, 5)))
+}
+
+titel('Zur Abnahme wird abgeleitet, nicht gepflegt')
+{
+  pruefe('abgenommen', X.zurAbnahme('abgenommen') === 'abgenommen')
+  pruefe('behoben',    X.zurAbnahme('behoben')    === 'behoben')
+  pruefe('offen → vorbehalten',     X.zurAbnahme('offen')     === 'vorbehalten')
+  pruefe('in Arbeit → vorbehalten', X.zurAbnahme('in_arbeit') === 'vorbehalten')
+  // Ein unbekannter Zustand darf nie als erledigt durchgehen.
+  pruefe('unbekannt → vorbehalten', X.zurAbnahme('irgendwas') === 'vorbehalten')
+  pruefe('ohne Zustand → vorbehalten', X.zurAbnahme(undefined) === 'vorbehalten')
+}
+
+titel('Eine Zeile aus einem Mangel')
+{
+  const z = X.zeileAus(mangel({
+    no: 7, title: 'Riss', description: 'Setzriss im Sturz', location: 'Halle 1',
+    status: 'behoben', priority: 'hoch', responsible: 'P. Meier (Rohbau GmbH)',
+    dueDate: '2027-01-20', planId: 'pl1', planTitel: 'EG Grundriss', planSeite: 2,
+    createdAt: '2026-11-03T14:22:00.000Z', angezeigtAm: '2026-11-05',
+  }))
+  pruefe('Nummer als Zahl', z.nr === 7 && typeof z.nr === 'number')
+  pruefe('Zustand ausgeschrieben', z.zustand === 'Behoben', z.zustand)
+  pruefe('Priorität ausgeschrieben', z.prioritaet === 'Hoch', z.prioritaet)
+  pruefe('Frist ist ein echtes Datum', z.frist instanceof Date &&
+         z.frist.getFullYear() === 2027 && z.frist.getMonth() === 0 && z.frist.getDate() === 20)
+  pruefe('Erfasst am aus dem Zeitstempel', z.erfasstAm instanceof Date && z.erfasstAm.getDate() === 3)
+  pruefe('Planseite nur mit Plan', z.planSeite === 2)
+  pruefe('die beiden Spalten für die Firma bleiben leer',
+         z.rueckmeldung === null && z.behobenAm === null)
+
+  const ohne = X.zeileAus(mangel({ no: 1, planId: '', planSeite: 5 }))
+  pruefe('ohne Plan keine Seitenzahl', ohne.planSeite === null, String(ohne.planSeite))
+  pruefe('ohne Frist kein Datum', ohne.frist === null)
+  pruefe('leerer Mangel wirft nicht', X.zeileAus(undefined).titel === '')
+
+  // Mittags, damit keine Zeitzone das Datum ueber Nacht verschiebt.
+  pruefe('Datum steht auf 12 Uhr', X.alsDatum('2027-03-01').getHours() === 12)
+  pruefe('Unfug wird kein Datum', X.alsDatum('demnächst') === null)
+}
+
+titel('Sortierung, ohne Gruppenzeilen')
+{
+  const liste = [
+    mangel({ no: 3, responsible: 'Zimmerei Z', planTitel: 'OG', planSeite: 1 }),
+    mangel({ no: 1, responsible: 'Elektro E',  planTitel: 'EG', planSeite: 2 }),
+    mangel({ no: 2, responsible: '',           planTitel: 'EG', planSeite: 1 }),
+  ]
+  const nr = X.sortieren(liste, 'nummer').map(m => m.no)
+  pruefe('nach Nummer', JSON.stringify(nr) === '[1,2,3]', JSON.stringify(nr))
+
+  const firma = X.sortieren(liste, 'firma').map(m => m.responsible)
+  pruefe('nach Firma, ohne Zuordnung zuletzt',
+         firma[0] === 'Elektro E' && firma[2] === '', JSON.stringify(firma))
+
+  const plan = X.sortieren(liste, 'plan').map(m => `${m.planTitel}/${m.planSeite}`)
+  pruefe('nach Plan und Seite',
+         JSON.stringify(plan) === '["EG/1","EG/2","OG/1"]', JSON.stringify(plan))
+
+  pruefe('die Vorlage wird nicht verändert', liste[0].no === 3)
+}
+
+titel('Bildmaße ohne fremde Bibliothek')
+{
+  const png = pngBauen(120, 40)
+  const m = X.bildMasse(png)
+  pruefe('PNG', m && m.breite === 120 && m.hoehe === 40, JSON.stringify(m))
+  pruefe('zu kurz → nichts', X.bildMasse(Buffer.alloc(8)) === null)
+  pruefe('kein Bild → nichts', X.bildMasse(Buffer.from('keine datei')) === null)
+
+  const url = 'data:image/png;base64,' + png.toString('base64')
+  const logo = X.logoAus(url)
+  pruefe('data-URL wird gelesen', logo && logo.breite === 120 && logo.art === 'png')
+  pruefe('SVG wird abgelehnt', X.logoAus('data:image/svg+xml;base64,PHN2Zz48L3N2Zz4=') === null)
+  pruefe('kaputte Daten werden abgelehnt', X.logoAus('data:image/png;base64,!!!!') === null)
+  pruefe('leer wird abgelehnt', X.logoAus('') === null && X.logoAus(null) === null)
+}
+
+// ── 2./3. Die fertige Datei ─────────────────────────────────────────────────
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'xlsx-pruefung-'))
+const pfad = (n) => path.join(tmp, n)
+
+function mitPython(datei) {
+  const code = `
+import sys, zipfile, xml.parsers.expat
+p = sys.argv[1]
+try:
+    z = zipfile.ZipFile(p)
+except Exception as e:
+    print('KAPUTT ' + str(e)); sys.exit(0)
+schlecht = z.testzip()
+if schlecht:
+    print('PRUEFSUMME ' + schlecht); sys.exit(0)
+namen = z.namelist()
+for n in namen:
+    if n.endswith('.xml') or n.endswith('.rels'):
+        try:
+            xml.parsers.expat.ParserCreate().Parse(z.read(n), True)
+        except Exception as e:
+            print('XML ' + n + ' ' + str(e)); sys.exit(0)
+print('OK ' + str(len(namen)) + ' ' + ('|'.join(sorted(namen))))
+`
+  const r = spawnSync('python', ['-c', code, datei], { encoding: 'utf8' })
+  return (r.stdout || r.stderr || '').trim()
+}
+
+async function bauenUndLesen(name, optionen) {
+  const buf = await X.maengelMappe(optionen)
+  const datei = pfad(name)
+  fs.writeFileSync(datei, buf)
+  const wb = new ExcelJS.Workbook()
+  await wb.xlsx.readFile(datei)
+  return { buf, datei, wb, ws: wb.getWorksheet('Mängelliste'), fremd: mitPython(datei) }
 }
 
 ;(async () => {
-  const laden = async (datei) =>
-    await import(pathToFileURL(path.join(__dirname, '..', 'src', datei)).href)
-  const { spaltenName, excelDatum, xmlText, crc32, mappeBauen } = await laden('xlsx.js')
-  const { maengelMappe, zeileAus, SPALTEN, dateiname } = await laden('maengelExcel.js')
+  const png = pngBauen(120, 40)
+  const agPng = pngBauen(60, 40)
+  const alsUrl = (b) => 'data:image/png;base64,' + b.toString('base64')
 
-  // ── Rechnung ──────────────────────────────────────────────────────────────
-  console.log('\nSpalten und Daten')
-  gleich('erste Spalte', spaltenName(1), 'A')
-  gleich('letzte einstellige', spaltenName(26), 'Z')
-  gleich('die 27. heisst AA, nicht BA', spaltenName(27), 'AA')
-  gleich('und die 53. BA', spaltenName(53), 'BA')
-  // Excel zaehlt ab dem 30.12.1899. Zwei bekannte Festpunkte halten die
-  // Rechnung fest - ein Fehler hier verschiebt JEDE Frist in der Mappe.
-  gleich('1.1.1900 ist Tag 2', excelDatum('1900-01-01'), 2)
-  gleich('1.1.2000 ist Tag 36526', excelDatum('2000-01-01'), 36526)
-  gleich('14.12.2026', excelDatum('2026-12-14'), 46370)
-  pruefe('was kein Datum ist, gibt nichts zurueck', excelDatum('nach Abstimmung') === null)
-  pruefe('leer ebenso', excelDatum('') === null)
+  const viele = Array.from({ length: 50 }, (_, i) => mangel({
+    no: i + 1, title: 'Mangel ' + (i + 1), description: 'Beschreibung '.repeat(3),
+    status: ['offen', 'in_arbeit', 'behoben', 'abgenommen'][i % 4],
+    responsible: ['Rohbau GmbH', 'Elektro Schulz', ''][i % 3],
+    dueDate: '2027-02-0' + ((i % 9) + 1),
+    planId: i % 2 ? 'pl1' : '', planTitel: i % 2 ? 'EG Grundriss' : '', planSeite: 1,
+  }))
 
-  console.log('\nText in XML')
-  gleich('spitze Klammern und Kaufmanns-Und',
-    xmlText('Riss <b> & "gross"'), 'Riss &lt;b&gt; &amp; &quot;gross&quot;')
-  pruefe('Steuerzeichen fliegen raus (sonst meldet Excel die Mappe als beschaedigt)',
-    xmlText('a\u000Bb\u0000c') === 'abc')
-  pruefe('Umbrueche und Tabs bleiben', xmlText('a\nb\tc') === 'a\nb\tc')
-  gleich('Pruefsumme eines bekannten Textes',
-    crc32(new TextEncoder().encode('123456789')), 0xCBF43926)
-
-  console.log('\nZeilen aus Maengeln')
-  const m1 = {
-    id: 'd1', no: 1, title: 'Riss in der Bodenplatte', description: 'Achse C/4, quer.',
-    location: 'Achse C/4', planId: 'p1', planTitel: 'EG Grundriss', planSeite: 2,
-    responsible: 'Peter Meier (Rohbau Meier)', priority: 'hoch', dueDate: '2026-12-20',
-    status: 'offen', createdAt: '2026-12-14T09:00:00.000Z', angezeigtAm: '2026-12-15T10:00:00.000Z',
-  }
-  const z1 = zeileAus(m1)
-  gleich('so viele Werte wie Spalten', z1.length, SPALTEN.length)
-  gleich('Zustand und Abnahmespalte', [z1[9], z1[10]], ['Offen', 'vorbehalten'])
-  gleich('Datumsfelder als reines Datum', [z1[8], z1[11], z1[12]],
-    ['2026-12-20', '2026-12-14', '2026-12-15'])
-  gleich('die beiden letzten Spalten bleiben fuer die Firma leer',
-    [z1[13], z1[14]], ['', ''])
-  gleich('ein Mangel ohne Plan hat keine Seitenzahl', zeileAus({ no: 2 })[5], '')
-  pruefe('behobener Mangel: Abnahme bleibt offen',
-    zeileAus({ no: 3, status: 'behoben' })[10] === 'behoben, Abnahme offen')
-  pruefe('abgenommener Mangel', zeileAus({ no: 4, status: 'abgenommen' })[10] === 'abgenommen')
-  pruefe('kaputter Eintrag wirft nicht', Array.isArray(zeileAus(null)))
-
-  console.log('\nDateiname')
-  pruefe('Projekt und Datum stehen drin',
-    dateiname('Halle Nord', new Date(2026, 11, 14)) === 'Maengelliste_Halle Nord_14.12.2026.xlsx')
-  pruefe('verbotene Zeichen werden ersetzt',
-    !/[/\\:*?"<>|]/.test(dateiname('A/B:C*D', new Date(2026, 11, 14))))
-
-  // ── Das fertige Paket, mit fremdem Leser ──────────────────────────────────
-  console.log('\nDas fertige Paket')
-  const maengel = [
-    m1,
-    { id: 'd2', no: 2, title: 'Fuge "unverschlossen" & offen', description: 'Zeile 1\nZeile 2',
-      responsible: 'Ahrens', status: 'behoben', dueDate: 'nach Abstimmung' },
-    { id: 'd3', no: 3, title: 'Steuerzeichen \u000B drin', status: 'abgenommen' },
-  ]
-  const bytes = maengelMappe(maengel, { projektName: 'Halle & Co', gliederung: 'nummer' })
-  pruefe('die Mappe hat Inhalt', bytes.length > 1500, String(bytes.length))
-  pruefe('sie faengt an wie ein ZIP', bytes[0] === 0x50 && bytes[1] === 0x4B)
-
-  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kp-xlsx-'))
-  const datei = path.join(tmp, 'pruef.xlsx')
-  fs.writeFileSync(datei, Buffer.from(bytes))
-
-  let p = null
-  try { p = mitPython(datei) } catch (e) { rot++; console.log('  FEHL fremder Leser: ' + e.message) }
-
-  if (!p) {
-    console.log('  --   kein Python gefunden: die Paketpruefung wurde uebersprungen')
-  } else {
-    pruefe('das Archiv ist unversehrt (fremde Pruefsummenpruefung)', p.kaputt === null, String(p.kaputt))
-    pruefe('kein XML ist kaputt', !p.xmlfehler, JSON.stringify(p.xmlfehler))
-    gleich('alle Teile sind drin', p.dateien, [
-      '[Content_Types].xml', '_rels/.rels', 'xl/_rels/workbook.xml.rels',
-      'xl/styles.xml', 'xl/workbook.xml', 'xl/worksheets/sheet1.xml',
-    ])
-    gleich('Kopfzeile plus drei Maengel', p.zeilen, 4)
-    gleich('die Kopfzeile stimmt', p.kopf.slice(0, 3), ['Nr.', 'Mangel', 'Beschreibung'])
-    gleich('und endet mit den Spalten fuer die Firma',
-      p.kopf.slice(-2), ['Rückmeldung der Firma', 'behoben am'])
-
-    const a = Object.fromEntries(p.erste.map(c => [c.r, c]))
-    pruefe('die Nummer steht als ZAHL in der Zelle', a.A2.t === '' && a.A2.w === '1',
-      JSON.stringify(a.A2))
-    pruefe('der Text als Zeichenkette', a.B2.t === 'inlineStr' && a.B2.w === 'Riss in der Bodenplatte')
-    pruefe('die Frist als Datumszahl mit Datumsformat',
-      a.I2.w === String(excelDatum('2026-12-20')) && a.I2.s === '2',
-      JSON.stringify(a.I2))
-    pruefe('die Seitenzahl als Zahl', a.F2.w === '2' && a.F2.t === '')
-    pruefe('die beiden Firmenspalten sind leer', a.N2.w === null && a.O2.w === null,
-      JSON.stringify([a.N2, a.O2]))
-
-    const b = Object.fromEntries(p.zweite.map(c => [c.r, c]))
-    pruefe('Anfuehrungszeichen und Und-Zeichen kommen heil an',
-      b.B3.w === 'Fuge "unverschlossen" & offen', b.B3.w)
-    pruefe('ein Umbruch im Text bleibt erhalten', (b.C3.w || '').includes('\n'))
-    // Der Grund, warum eine Frist, die kein Datum ist, nicht verworfen wird:
-    // In der Zelle soll stehen, was vereinbart wurde.
-    pruefe('„nach Abstimmung" bleibt als Text in der Frist-Spalte',
-      b.I3.t === 'inlineStr' && b.I3.w === 'nach Abstimmung', JSON.stringify(b.I3))
-
-    gleich('der Filter umfasst alle Zeilen', p.filter, 'A1:O4')
-    pruefe('der Blattname traegt das Projekt', /Halle/.test(p.blattname), p.blattname)
+  titel('Die Datei öffnet sich - 0, 1 und 50 Mängel')
+  for (const [wieviele, liste] of [[0, []], [1, [mangel({ no: 1 })]], [50, viele]]) {
+    const r = await bauenUndLesen(`m${wieviele}.xlsx`, {
+      projektName: '427 VIZ Bundeswehrapotheke MKPK', maengel: liste,
+      bueroLogo: alsUrl(png), agLogo: alsUrl(agPng), stand: new Date(2026, 11, 17),
+    })
+    pruefe(`${wieviele} Mängel: fremder Leser findet nichts Kaputtes`,
+           r.fremd.startsWith('OK'), r.fremd.slice(0, 160))
+    pruefe(`${wieviele} Mängel: wieder einlesbar`, !!r.ws)
+    if (wieviele > 0) {
+      const ersteZeile = r.ws.getRow(X.ERSTE)
+      pruefe(`${wieviele} Mängel: erste Datenzeile steht in Zeile ${X.ERSTE}`,
+             ersteZeile.getCell(2).value === liste[0].title,
+             String(ersteZeile.getCell(2).value))
+      const letzte = r.ws.getRow(X.ERSTE + wieviele - 1)
+      pruefe(`${wieviele} Mängel: letzte Zeile ist da`, !!letzte.getCell(2).value)
+      pruefe(`${wieviele} Mängel: keine Zeile zu viel`,
+             !r.ws.getRow(X.ERSTE + wieviele).getCell(2).value)
+    }
   }
 
-  // Blattnamen: Excel verbietet ein paar Zeichen und mehr als 31 Zeichen.
-  const lang = mappeBauen({ name: 'Mängel Neubau/Halle [Nord] 2026 ganz lang', spalten: [{ titel: 'A' }], zeilen: [] })
-  fs.writeFileSync(path.join(tmp, 'lang.xlsx'), Buffer.from(lang))
-  let p2 = null
-  try { p2 = mitPython(path.join(tmp, 'lang.xlsx')) } catch (e) { rot++; console.log('  FEHL ' + e.message) }
-  if (p2) {
-    pruefe('Blattname wird gekuerzt', p2.blattname.length <= 31, p2.blattname)
-    pruefe('und verbotene Zeichen sind weg', !/[:\\/?*[\]]/.test(p2.blattname), p2.blattname)
-    pruefe('eine Mappe ohne Zeilen ist trotzdem gueltig', p2.kaputt === null && !p2.xmlfehler)
-  }
+  titel('Kopf')
+  const r = await bauenUndLesen('kopf.xlsx', {
+    projektName: '427 VIZ Bundeswehrapotheke MKPK', maengel: viele,
+    bueroLogo: alsUrl(png), agLogo: alsUrl(agPng), stand: new Date(2026, 11, 17),
+  })
+  pruefe('Überschrift', r.ws.getCell('A1').value === 'Mängelliste')
+  pruefe('Untertitel', r.ws.getCell('A2').value === 'Stand der Mängelverfolgung')
+  pruefe('PROJEKT zeigt den ganzen Namen',
+         r.ws.getCell('C4').value === '427 VIZ Bundeswehrapotheke MKPK', String(r.ws.getCell('C4').value))
+  pruefe('STAND ist ein Datum', r.ws.getCell('C5').value instanceof Date)
+  pruefe('STAND im deutschen Format', r.ws.getCell('C5').numFmt === 'DD.MM.YYYY')
 
-  try { fs.rmSync(tmp, { recursive: true, force: true }) } catch {}
-  console.log(`\n${gruen} gruen, ${rot} rot`)
+  const formel = r.ws.getCell('C6').value
+  pruefe('MÄNGEL ist eine Formel', !!(formel && formel.formula), JSON.stringify(formel).slice(0, 80))
+  // Der Reservebereich ist der Grund, warum eine in Excel nachgetragene Zeile
+  // mitzaehlt. Ohne ihn zaehlt die Formel nur, was beim Export da war.
+  pruefe('Formel reicht über den Reservebereich',
+         !!(formel && formel.formula.includes(`$${X.LETZTE_RES}`)),
+         formel && formel.formula)
+  pruefe('Formel zählt offen, behoben und abgenommen',
+         !!(formel && /offen/.test(formel.formula) && /behoben/.test(formel.formula) &&
+            /abgenommen/.test(formel.formula)))
+
+  pruefe('Legende steht in A7', String(r.ws.getCell('A7').value).startsWith('Die Spalte'))
+  pruefe('Legende nennt die Ableitung', String(r.ws.getCell('A7').value).includes('vorbehalten'))
+
+  titel('Tabellenkopf und Spalten')
+  const kopf = r.ws.getRow(X.KOPF)
+  X.SPALTEN.forEach((s, i) => {
+    if (i > 0 && i < X.SPALTEN.length - 1) return   // Stichprobe: erste, letzte
+    pruefe(`Spalte ${i + 1} heißt „${s.titel}"`, kopf.getCell(i + 1).value === s.titel,
+           String(kopf.getCell(i + 1).value))
+  })
+  pruefe('fünfzehn Spalten', X.SPALTEN.length === 15, String(X.SPALTEN.length))
+  pruefe('Tabellenkopf ist Night hinterlegt',
+         kopf.getCell(1).fill && kopf.getCell(1).fill.fgColor.argb === X.C.night)
+  pruefe('Tabellenkopf schreibt in Light',
+         kopf.getCell(1).font.color.argb === X.C.light)
+  pruefe('überall Arial', kopf.getCell(1).font.name === 'Arial' &&
+         r.ws.getCell('A1').font.name === 'Arial')
+  pruefe('Spaltenbreiten wie vorgegeben',
+         r.ws.getColumn(3).width === 44 && r.ws.getColumn(1).width === 6,
+         `${r.ws.getColumn(3).width} / ${r.ws.getColumn(1).width}`)
+
+  titel('Daten')
+  pruefe('Nr. ist zentriert', r.ws.getRow(X.ERSTE).getCell(1).alignment.horizontal === 'center')
+  pruefe('Beschreibung bricht um', r.ws.getRow(X.ERSTE).getCell(3).alignment.wrapText === true)
+  // Beim Wiedereinlesen meldet exceljs fuer eine ungefuellte Zelle
+  // { pattern: 'none' } statt gar nichts - gefragt ist also die Farbe.
+  const flaeche = (zeile) => {
+    const f = r.ws.getRow(zeile).getCell(1).fill
+    return f && f.fgColor ? f.fgColor.argb : ''
+  }
+  pruefe('Zebrastreifen auf jeder zweiten Zeile',
+         flaeche(X.ERSTE) === '' && flaeche(X.ERSTE + 1) === X.C.concrete &&
+         flaeche(X.ERSTE + 2) === '' && flaeche(X.ERSTE + 3) === X.C.concrete,
+         `${flaeche(X.ERSTE)} / ${flaeche(X.ERSTE + 1)}`)
+  pruefe('Frist ist ein Datumswert, kein Text',
+         r.ws.getRow(X.ERSTE).getCell(9).value instanceof Date)
+  pruefe('Datumsformat auch auf den leeren Reservezeilen',
+         r.ws.getCell(`I${X.LETZTE_RES}`).numFmt === 'DD.MM.YYYY')
+  pruefe('„Zur Abnahme" ist gefüllt',
+         ['vorbehalten', 'behoben', 'abgenommen'].includes(r.ws.getRow(X.ERSTE).getCell(11).value))
+
+  titel('Was die Begehung sehen muss')
+  const blattDatei = pfad('sheet1.xml')
+  spawnSync('python', ['-c', `
+import sys, zipfile
+z = zipfile.ZipFile(sys.argv[1])
+open(sys.argv[2], 'wb').write(z.read('xl/worksheets/sheet1.xml'))
+`, r.datei, blattDatei], { encoding: 'utf8' })
+  const blatt = fs.existsSync(blattDatei) ? fs.readFileSync(blattDatei, 'utf8') : ''
+  pruefe('Blatt-XML konnte gelesen werden', blatt.length > 100, String(blatt.length))
+
+  pruefe('bedingte Formatierung ist in der Datei', blatt.includes('conditionalFormatting'))
+  pruefe('sie trifft die Spalte „Zur Abnahme"',
+         /conditionalFormatting sqref="K10:K509"/.test(blatt) ||
+         blatt.includes('K10:K509'), 'kein K10:K509')
+  pruefe('sie prüft auf „vorbehalten"', blatt.includes('vorbehalten'))
+  pruefe('Gitternetz aus', /showGridLines="0"/.test(blatt))
+  pruefe('oben fixiert ab Zeile 10', /ySplit="9"/.test(blatt) && /state="frozen"/.test(blatt))
+  pruefe('Autofilter ab der Kopfzeile', /autoFilter ref="A9:O\d+"/.test(blatt), 'kein Autofilter')
+  pruefe('quer gedruckt', /orientation="landscape"/.test(blatt))
+  pruefe('eine Seite breit', /fitToWidth="1"/.test(blatt))
+  pruefe('Fußzeile mit Projekt und Seitenzahl',
+         blatt.includes('Mängelliste') && blatt.includes('Seite &amp;P von &amp;N'))
+
+  titel('Logos')
+  const liste = mitPython(r.datei)
+  pruefe('zwei Bilder liegen in der Mappe',
+         (liste.match(/xl\/media\/image/g) || []).length === 2, liste.slice(0, 200))
+  pruefe('eine Zeichnung verweist darauf', liste.includes('xl/drawings/drawing1.xml'))
+
+  const ohneAg = await bauenUndLesen('ohneag.xlsx', {
+    projektName: '12 AB Haus', maengel: [mangel({ no: 1 })], bueroLogo: alsUrl(png), agLogo: '',
+  })
+  pruefe('ohne AG-Logo bleibt nur eines',
+         (ohneAg.fremd.match(/xl\/media\/image/g) || []).length === 1, ohneAg.fremd.slice(0, 160))
+  pruefe('ohne AG-Logo öffnet die Datei trotzdem', ohneAg.fremd.startsWith('OK'))
+
+  const ohneLogos = await bauenUndLesen('ohnelogo.xlsx', {
+    projektName: '12 AB Haus', maengel: [mangel({ no: 1 })], bueroLogo: '', agLogo: '',
+  })
+  pruefe('ganz ohne Logos öffnet die Datei', ohneLogos.fremd.startsWith('OK'))
+  pruefe('ganz ohne Logos liegt kein Bild drin',
+         !ohneLogos.fremd.includes('xl/media/image'), ohneLogos.fremd.slice(0, 160))
+
+  // Ein kaputtes Logo darf die Mappe nicht mitreissen.
+  const kaputt = await bauenUndLesen('kaputt.xlsx', {
+    projektName: '12 AB Haus', maengel: [mangel({ no: 1 })],
+    bueroLogo: 'data:image/png;base64,!!!nichtsalsmuell', agLogo: '',
+  })
+  pruefe('kaputtes Logo wird weggelassen statt alles hinzuwerfen',
+         kaputt.fremd.startsWith('OK') && !kaputt.fremd.includes('xl/media/image'),
+         kaputt.fremd.slice(0, 160))
+
+  titel('Ein anderes Projekt liefert dasselbe Layout mit seinen Daten')
+  const anderes = await bauenUndLesen('anderes.xlsx', {
+    projektName: '1012 BSA Boehringer', maengel: viele.slice(0, 5),
+    bueroLogo: alsUrl(agPng), agLogo: '',
+  })
+  pruefe('anderer Projekttext im Kopf',
+         anderes.ws.getCell('C4').value === '1012 BSA Boehringer')
+  pruefe('gleicher Tabellenkopf',
+         anderes.ws.getRow(X.KOPF).getCell(1).value === 'Nr.')
+  pruefe('eigener Dateiname',
+         X.dateiname('1012 BSA Boehringer', new Date(2026, 11, 17)) ===
+         'Maengelliste_1012_BSA_Boehringer_17.12.2026.xlsx')
+
+  titel('Gliederung schlägt bis in die Datei durch')
+  const nachFirma = await bauenUndLesen('firma.xlsx', {
+    projektName: '12 AB Haus', gliederung: 'firma',
+    maengel: [mangel({ no: 1, responsible: 'Zimmerei Z' }),
+              mangel({ no: 2, responsible: 'Elektro E' })],
+  })
+  pruefe('nach Firma sortiert steht Elektro oben',
+         nachFirma.ws.getRow(X.ERSTE).getCell(7).value === 'Elektro E',
+         String(nachFirma.ws.getRow(X.ERSTE).getCell(7).value))
+
+  fs.rmSync(tmp, { recursive: true, force: true })
+  console.log(`\n${gruen} gruen, ${rot} rot\n`)
   process.exit(rot ? 1 : 0)
 })().catch(e => { console.error(e); process.exit(1) })

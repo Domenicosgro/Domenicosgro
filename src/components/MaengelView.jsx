@@ -9,7 +9,6 @@ import { vorschauErzeugen } from '../planVorschau'
 import { planBildUrl } from '../planHelfer'
 import { printMaengelliste } from '../maengelliste'
 import { ausschnittErzeugen, PIN_FARBE } from '../planAusschnitt'
-import { maengelExcelHerunterladen } from '../maengelExcel'
 import PlanAusAblage from './PlanAusAblage'
 import PlaeneHochladen from './PlaeneHochladen'
 import MangelanzeigeModal from './MangelanzeigeModal'
@@ -19,6 +18,15 @@ const isServer = typeof window !== 'undefined' && !!window.__SERVER_MODE__
 const authHeaders = () => {
   const t = typeof localStorage !== 'undefined' ? localStorage.getItem('kp_session_token') : null
   return t ? { Authorization: `Bearer ${t}` } : {}
+}
+
+// Der Server nennt den Dateinamen im Content-Disposition. Ihn hier noch einmal
+// zu bauen hiesse, zwei Fassungen zu pflegen, die auseinanderlaufen.
+function dateinameAus(kopfzeile) {
+  if (!kopfzeile) return ''
+  const m = String(kopfzeile).match(/filename\*?=(?:UTF-8'')?"?([^";]+)"?/i)
+  if (!m) return ''
+  try { return decodeURIComponent(m[1]) } catch { return m[1] }
 }
 
 const STATUS = {
@@ -126,14 +134,41 @@ function ListeDialog({ defects, plaene, projectId, projectName, token,
   // Excel ist das Arbeitsblatt, nicht die Anlage zur Abnahme: Es geht an die
   // Firma, wird ausgefuellt und kommt zurueck. Deshalb braucht es weder Fotos
   // noch Plaene - und deshalb geht es ohne Druckfenster direkt in den Download.
-  const excel = () => {
-    setFehler(null)
+  //
+  // Erzeugt wird auf dem Server (server/maengelExcel.js): Die Mappe traegt
+  // Logos, eine Formel, bedingte Formatierung und ein Drucklayout. Geschickt
+  // werden nur die Kennungen der Maengel, die hier gerade in der Auswahl
+  // stehen - die Inhalte holt der Server aus seiner eigenen Datenbank.
+  const excel = async () => {
+    setFehler(null); setBusy(true)
     try {
-      maengelExcelHerunterladen(auswahl, { projektName: projectName, gliederung })
+      const res = await fetch(`/api/projects/${projectId}/maengelliste.xlsx`, {
+        method: 'POST',
+        headers: { ...authHeaders(), 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ids: auswahl.map(d => d.id),
+          gliederung,
+          // Nur als Rueckfalltür: Hat das Projekt ein eigenes Logo, nimmt der
+          // Server dieses. Das globale liegt im Browser und kennt er nicht.
+          bueroLogo: logoDataUrl || '',
+        }),
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        throw new Error(d.error || `Die Mappe konnte nicht erzeugt werden (Fehler ${res.status}).`)
+      }
+      const blob = await res.blob()
+      const name = dateinameAus(res.headers.get('Content-Disposition')) ||
+                   `Maengelliste_${(projectName || 'Projekt').replace(/[^\w.-]+/g, '_')}.xlsx`
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url; a.download = name
+      document.body.appendChild(a); a.click(); a.remove()
+      setTimeout(() => URL.revokeObjectURL(url), 60000)
       onClose()
     } catch (e) {
       setFehler(e.message || 'Die Mappe konnte nicht erzeugt werden.')
-    }
+    } finally { setBusy(false) }
   }
 
   const verortet = auswahl.filter(d => d.position).length
@@ -379,7 +414,7 @@ function DefectForm({ defect, contacts, onSave, onCancel,
   )
 }
 
-export default function MaengelView({ project, protocols = [], serverUser, onBack, onAddToProtocol }) {
+export default function MaengelView({ project, protocols = [], serverUser, bueroLogo = '', onBack, onAddToProtocol }) {
   const [defects, setDefects] = useState([])
   const [loading, setLoading] = useState(true)
   const [error,   setError]   = useState(null)
@@ -592,7 +627,7 @@ export default function MaengelView({ project, protocols = [], serverUser, onBac
           projectId={project.id}
           projectName={project.name || ''}
           token={token}
-          logoDataUrl={project.logo || ''}
+          logoDataUrl={project.logo || bueroLogo || ''}
           clientLogoDataUrl={project.clientLogo || ''}
           onClose={() => setListeOffen(false)} />
       )}
