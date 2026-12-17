@@ -3251,8 +3251,35 @@ function applyTpl(tpl, vars = {}) {
 
 const RELEASE_STATUS_LABELS = { offen: 'Offen', in_arbeit: 'In Arbeit', erledigt: 'Erledigt', verschoben: 'Verschoben' }
 
+// Eine Zustaendigkeit kann mehrere Personen tragen: "Meier · Schulz". Ein
+// Vergleich auf den ganzen Text wuerde dann weder Meier noch Schulz finden --
+// und die Freimeldeseite waere fuer beide leer. Verglichen wird deshalb je
+// Name. Spiegelbild von trifftName() in src/zustaendige.js.
 function matchResponsible(itemResponsible, target) {
-  return (itemResponsible || '').trim().toLowerCase() === (target || '').trim().toLowerCase()
+  const gesucht = (target || '').trim().toLowerCase()
+  if (!gesucht) return false
+  return String(itemResponsible || '')
+    .split('\u00b7')
+    .map(n => n.trim().toLowerCase())
+    .filter(Boolean)
+    .includes(gesucht)
+}
+
+// Die Frist DIESER Person. Steht die Liste da, gilt ihr Eintrag; sonst die
+// gemeinsame Frist der Massnahme (Altbestand).
+function fristFuerPerson(action, name) {
+  const gesucht = (name || '').trim().toLowerCase()
+  const liste = Array.isArray(action?.zustaendige) ? action.zustaendige : []
+  const e = liste.find(z => String(z?.name || '').trim().toLowerCase() === gesucht)
+  return e ? String(e.frist || '') : String(action?.deadline || '')
+}
+
+// Hat diese Person schon abgehakt? Dann steht fuer sie nichts mehr aus.
+function schonAbgehakt(action, name) {
+  const gesucht = (name || '').trim().toLowerCase()
+  const liste = Array.isArray(action?.zustaendige) ? action.zustaendige : []
+  const e = liste.find(z => String(z?.name || '').trim().toLowerCase() === gesucht)
+  return !!(e && String(e.erledigtAm || '').trim())
 }
 
 // Wird eine offene Maßnahme in ein Folgeprotokoll übernommen, entsteht dort eine
@@ -3282,6 +3309,9 @@ function openTasksFor(projectId, responsible) {
     for (const a of (proto.actionItems ?? [])) {
       if (!matchResponsible(a.responsible, responsible)) continue
       if (a.status === 'erledigt') continue
+      // Wer seinen Teil schon abgehakt hat, soll ihn nicht noch einmal
+      // freimelden muessen.
+      if (schonAbgehakt(a, responsible)) continue
       // In ein Folgeprotokoll übernommen: dort steht die aktuelle Kopie, sonst
       // würde am abgelösten Original freigemeldet.
       if (superseded.has(a.id)) continue
@@ -3291,7 +3321,9 @@ function openTasksFor(projectId, responsible) {
         actionId:    a.id,
         no:          a.no || '',
         description: a.description || '',
-        deadline:    a.deadline || '',
+        // Die eigene Frist, nicht die frueheste der Massnahme: sonst steht auf
+        // der Freimeldeseite ein Datum, das ein anderer zu halten hat.
+        deadline:    fristFuerPerson(a, responsible),
         status:      a.status || 'offen',
         statusLabel: RELEASE_STATUS_LABELS[a.status] || a.status || 'Offen',
         pending:     !!a.releaseRequest,

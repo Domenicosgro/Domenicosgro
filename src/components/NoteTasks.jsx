@@ -4,7 +4,8 @@ import {
   CheckCircle2, Circle, ChevronUp, ChevronDown,
 } from 'lucide-react'
 import { ACTION_STATUSES, PRIORITIES, emptyNoteTask, formatDate } from '../utils'
-import PersonenFeld from './PersonenFeld'
+import ZustaendigeFeld from './ZustaendigeFeld'
+import { istUeberfaellig as zustaendigeUeberfaellig } from '../zustaendige'
 import { kontaktQuellen } from './kontaktQuellen'
 
 // ── Die Punkte einer Notiz ───────────────────────────────────────────────────
@@ -21,9 +22,10 @@ import { kontaktQuellen } from './kontaktQuellen'
 // dann als Tabelle — quer, damit die Spalten Platz haben
 // (`buildNotePrintHtml`, `notePdf.js`).
 //
-// Zuständig können **mehrere** sein (`PersonenFeld`); gespeichert bleibt ein
-// Text mit „ · " dazwischen, damit Ausdruck, PDF, E-Mail und die Maßnahme im
-// Protokoll unverändert damit umgehen können.
+// Zuständig können **mehrere** sein, jeder mit eigener Frist und einzeln
+// abhakbar (`ZustaendigeFeld`, Regeln in `src/zustaendige.js`). `responsible`
+// und `deadline` werden mitgeschrieben — Ausdruck, PDF, E-Mail und die
+// Maßnahme im Protokoll lesen weiter diese beiden Felder.
 //
 // Ein Punkt ohne Zuständigen und Frist ist eine Feststellung, mit beidem eine
 // Aufgabe — derselbe Datensatz, dieselben Felder wie eine Maßnahme im
@@ -32,7 +34,9 @@ import { kontaktQuellen } from './kontaktQuellen'
 // des Punktes folgt ihr (server/maengel.js).
 
 const heute = () => new Date().toISOString().slice(0, 10)
-const istUeberfaellig = (t) => !!(t.deadline && t.status !== 'erledigt' && t.deadline < heute())
+// Der Haken je Zustaendigem zaehlt mit: Haben alle geliefert, ist der Punkt
+// nicht ueberfaellig, auch wenn die frueheste Frist vorbei ist.
+const istUeberfaellig = (t) => zustaendigeUeberfaellig(t, heute())
 
 // Textfeld, das mit dem Inhalt wächst. Der Grund steht oben: man muss sehen,
 // was man schreibt — auch wenn der Punkt fünf Zeilen braucht.
@@ -191,24 +195,14 @@ export default function NoteTasks({
                 </div>
 
                 {/* Zeile 2: Zuständig · Frist · Dringlichkeit · Zustand */}
-                <div className="flex items-center gap-3 pl-14 flex-wrap">
-                  <div className="flex items-center gap-1">
-                    <User size={12} className="text-gray-400 flex-shrink-0" />
-                    <PersonenFeld
-                      className={`input py-0.5 text-xs w-40 ${fertig ? 'text-gray-400' : ''}`}
-                      value={t.responsible || ''}
-                      onChange={(v) => setze(t.id, { responsible: v })}
-                      quellen={quellen}
-                      extraOptions={vorschlaege}
-                      preferredLabel="Teilnehmer dieser Notiz" />
-                  </div>
-                  <div className="flex items-center gap-1">
-                    <Calendar size={12} className={`flex-shrink-0 ${spaet ? 'text-red-500' : 'text-gray-400'}`} />
-                    <input type="date" title="Frist"
-                           className={`input py-0.5 text-xs w-32 ${spaet ? 'text-red-600 font-semibold' : ''}`}
-                           value={t.deadline || ''}
-                           onChange={e => setze(t.id, { deadline: e.target.value })} />
-                  </div>
+                <div className="flex items-start gap-3 pl-14 flex-wrap">
+                  <ZustaendigeFeld
+                    item={t}
+                    onPatch={(felder) => setze(t.id, felder)}
+                    quellen={quellen}
+                    extraOptions={vorschlaege}
+                    preferredLabel="Teilnehmer dieser Notiz"
+                    disabled={fertig} />
                   <select className="select py-0.5 text-xs w-28" value={t.priority || 'mittel'}
                           onChange={e => setze(t.id, { priority: e.target.value })}>
                     {PRIORITIES.map(p => <option key={p.value} value={p.value}>{p.label}</option>)}

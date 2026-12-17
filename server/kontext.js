@@ -442,7 +442,7 @@ function projektMappe(p, aufgaben) {
         a.no ? `${a.no}.` : null,
         ohneHtml(a.description).slice(0, 180),
         a.responsible ? `– ${a.responsible}` : null,
-        a.deadline ? `(bis ${datum(a.deadline)})` : null,
+        fristenText(a, datum),
         a.status && a.status !== 'offen' ? `[${a.status}]` : null,
       ].filter(Boolean).join(' ')
       zeilen.push(`  - ${t}`)
@@ -484,7 +484,7 @@ function stueckeSammeln(protokolle, notizen, projektNamen) {
         text: `[Aufgabe ${a.no || '?'} aus Protokoll ${kopf}` +
               `, Status ${a.status || 'offen'}` +
               `${a.responsible ? ', zuständig ' + a.responsible : ''}` +
-              `${a.deadline ? ', Frist ' + datum(a.deadline) : ''}]\n${text}`,
+              `${fristenSatz(a, datum)}]\n${text}`,
       })
     }
 
@@ -742,4 +742,38 @@ module.exports = {
   _angleichen: angleichen,
   _ohneHtml: ohneHtml,
   _handbuch: handbuch,
+}
+
+// ── Fristen mehrerer Zustaendiger ────────────────────────────────────────────
+// Hat jeder Zustaendige einen eigenen Termin, genuegt ein Datum nicht: der
+// Assistent wuerde sonst auf "Bis wann muss Schulz liefern?" die Frist von
+// Meier nennen. Spiegelbild von zustaendigeAus() in src/zustaendige.js.
+function zustaendigeVon(a) {
+  const liste = Array.isArray(a?.zustaendige) ? a.zustaendige : []
+  return liste
+    .map(z => ({ name: String(z?.name || '').trim(), frist: String(z?.frist || '').trim(),
+                 erledigtAm: String(z?.erledigtAm || '').trim() }))
+    .filter(z => z.name)
+}
+
+function fristenText(a, datum) {
+  const liste = zustaendigeVon(a)
+  const mitFrist = liste.filter(z => z.frist)
+  const verschieden = new Set(mitFrist.map(z => z.frist)).size > 1
+  if (verschieden) {
+    return '(' + mitFrist.map(z => `${z.name} bis ${datum(z.frist)}`).join(', ') + ')'
+  }
+  return a.deadline ? `(bis ${datum(a.deadline)})` : null
+}
+
+function fristenSatz(a, datum) {
+  const liste = zustaendigeVon(a)
+  const mitFrist = liste.filter(z => z.frist)
+  const verschieden = new Set(mitFrist.map(z => z.frist)).size > 1
+  if (verschieden) {
+    return ', Fristen ' + mitFrist
+      .map(z => `${z.name} ${datum(z.frist)}${z.erledigtAm ? ' (erledigt)' : ''}`)
+      .join(', ')
+  }
+  return a.deadline ? ', Frist ' + datum(a.deadline) : ''
 }

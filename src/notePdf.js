@@ -1,8 +1,9 @@
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
 // Umbruch in eigener Datei: nur so laesst er sich mit echten
 // Schriftmassen pruefen (scripts/pruefe-notizpdf.mjs).
-import { wrapText, personenZeilen } from './pdfText'
-import { NOTE_TYPES, formatDate } from './utils'
+import { wrapText, personenZeilen, personenBloecke, pdfSafe } from './pdfText.js'
+import { zeilenFuerDruck, gemeinsameFrist } from './zustaendige.js'
+import { NOTE_TYPES, formatDate } from './utils.js'
 
 function extractHtmlImages(html) {
   if (!html) return []
@@ -104,17 +105,17 @@ export async function buildNotePdf(note, contact, projectName, logoDataUrl, clie
   // Dynamic header height: enough for type row (10) + all title lines + stand row (14) + padding
   const HEADER_H = Math.max(44, 10 + titleLines.length * TITLE_LINE_H + 14 + 8)
 
-  page.drawText(typeText, {
+  page.drawText(pdfSafe(typeText), {
     x: MARGIN, y: y - 10, size: 7, font: fontReg, color: rgb(0.33, 0.33, 0.33),
   })
   let titleY = y - 24
   for (const line of titleLines) {
-    page.drawText(line, {
+    page.drawText(pdfSafe(line), {
       x: MARGIN, y: titleY, size: TITLE_SIZE, font: fontBold, color: rgb(0, 0, 0),
     })
     titleY -= TITLE_LINE_H
   }
-  page.drawText(standText, {
+  page.drawText(pdfSafe(standText), {
     x: MARGIN, y: titleY + 2, size: 7, font: fontReg, color: rgb(0.33, 0.33, 0.33),
   })
 
@@ -147,10 +148,10 @@ export async function buildNotePdf(note, contact, projectName, logoDataUrl, clie
     const zeilen = personenZeilen(v, fontReg, 9, wertBreite)
     const wirklich = zeilen.length ? zeilen : ['–']
     ensureSpace(Math.max(ROW_H, wirklich.length * 11 + 3))
-    page.drawText(k.toUpperCase(), { x: MARGIN, y, size: 6.5, font: fontReg, color: rgb(0.47, 0.47, 0.47) })
+    page.drawText(pdfSafe(k.toUpperCase()), { x: MARGIN, y, size: 6.5, font: fontReg, color: rgb(0.47, 0.47, 0.47) })
     let zy = y
     for (const z of wirklich) {
-      page.drawText(z, { x: VALUE_X, y: zy, size: 9, font: fontReg, color: rgb(0, 0, 0) })
+      page.drawText(pdfSafe(z), { x: VALUE_X, y: zy, size: 9, font: fontReg, color: rgb(0, 0, 0) })
       zy -= 11
     }
     y = Math.min(y - ROW_H, zy - 3)
@@ -162,7 +163,7 @@ export async function buildNotePdf(note, contact, projectName, logoDataUrl, clie
   ensureSpace(24)
   page.drawLine({ start: { x: MARGIN, y }, end: { x: PAGE_W - MARGIN, y }, thickness: 0.5, color: rgb(0.8, 0.8, 0.8) })
   y -= 10
-  page.drawText('INHALT', { x: MARGIN, y, size: 6.5, font: fontReg, color: rgb(0.47, 0.47, 0.47) })
+  page.drawText(pdfSafe('INHALT'), { x: MARGIN, y, size: 6.5, font: fontReg, color: rgb(0.47, 0.47, 0.47) })
   y -= 14
 
   // Content
@@ -173,7 +174,7 @@ export async function buildNotePdf(note, contact, projectName, logoDataUrl, clie
 
   for (const l of lines) {
     ensureSpace(LINE_H)
-    if (l) page.drawText(l, { x: MARGIN, y, size: FONT_SIZE, font: fontReg, color: rgb(0, 0, 0) })
+    if (l) page.drawText(pdfSafe(l), { x: MARGIN, y, size: FONT_SIZE, font: fontReg, color: rgb(0, 0, 0) })
     y -= LINE_H
   }
 
@@ -208,11 +209,11 @@ export async function buildNotePdf(note, contact, projectName, logoDataUrl, clie
     // Luft dazwischen, sonst kleben die Spalten aneinander.
     const WER_W  = SP.frist - SP.wer - 6
 
-    page.drawText('PUNKTE', { x: MARGIN, y, size: 6.5, font: fontReg, color: rgb(0.47, 0.47, 0.47) })
+    page.drawText(pdfSafe('PUNKTE'), { x: MARGIN, y, size: 6.5, font: fontReg, color: rgb(0.47, 0.47, 0.47) })
     y -= 14
 
     for (const [k, x] of [['Nr.', SP.nr], ['Punkt / Ergebnis', SP.text], ['Zuständig', SP.wer], ['Frist', SP.frist], ['Status', SP.status]]) {
-      page.drawText(k, { x, y, size: 7, font: fontBold, color: rgb(0.3, 0.3, 0.3) })
+      page.drawText(pdfSafe(k), { x, y, size: 7, font: fontBold, color: rgb(0.3, 0.3, 0.3) })
     }
     y -= 4
     page.drawLine({ start: { x: MARGIN, y }, end: { x: PAGE_W - MARGIN, y }, thickness: 0.5, color: rgb(0.3, 0.3, 0.3) })
@@ -224,32 +225,49 @@ export async function buildNotePdf(note, contact, projectName, logoDataUrl, clie
       const themaZeilen = (a.topic || '').trim()
         ? wrapText(a.topic.trim(), fontBold, 9, TEXT_W) : []
       const zeilen = wrapText(a.description || '', fontReg, 9, TEXT_W)
-      const werVoraus = personenZeilen(a.responsible, fontReg, 8, WER_W).length || 1
+      const bloecke = personenBloecke(
+        zeilenFuerDruck(a, (d) => d.split('-').reverse().join('.')), fontReg, 8, WER_W)
+      const werVoraus = bloecke.reduce((n, b) => n + b.zeilen.length, 0) || 1
       ensureSpace(Math.max(14, (themaZeilen.length + zeilen.length) * 12 + 4, werVoraus * 10 + 4))
       const kopf = y
-      page.drawText(String(a.no || ''), { x: SP.nr, y: kopf, size: 9, font: fontReg, color: rgb(0.47, 0.47, 0.47) })
+      page.drawText(pdfSafe(String(a.no || '')), { x: SP.nr, y: kopf, size: 9, font: fontReg, color: rgb(0.47, 0.47, 0.47) })
       let zy = kopf
       for (const z of themaZeilen) {
-        page.drawText(z, { x: SP.text, y: zy, size: 9, font: fontBold, color: rgb(0, 0, 0) })
+        page.drawText(pdfSafe(z), { x: SP.text, y: zy, size: 9, font: fontBold, color: rgb(0, 0, 0) })
         zy -= 12
       }
       for (const z of zeilen) {
-        page.drawText(z, { x: SP.text, y: zy, size: 9, font: fontReg, color: rgb(0, 0, 0) })
+        page.drawText(pdfSafe(z), { x: SP.text, y: zy, size: 9, font: fontReg, color: rgb(0, 0, 0) })
         zy -= 12
       }
-      // Eine Person je Zeile, umbrochen auf die Spaltenbreite. Vorher stand
-      // hier ein drawText ohne Umbruch - mehrere Zustaendige malten sich
-      // dadurch ueber Frist und Status.
-      const werZeilen = personenZeilen(a.responsible, fontReg, 8, WER_W)
+      // Je Zustaendigem ein Block, seine Frist daneben auf derselben Zeile.
+      // Ein drawText ohne Umbruch stand hier frueher - mehrere Zustaendige
+      // malten sich dadurch ueber Frist und Status.
       let wy = kopf
-      for (const z of (werZeilen.length ? werZeilen : ['–'])) {
-        page.drawText(z, { x: SP.wer, y: wy, size: 8, font: fontReg, color: rgb(0, 0, 0) })
+      if (!bloecke.length) {
+        page.drawText(pdfSafe('–'), { x: SP.wer, y: wy, size: 8, font: fontReg, color: rgb(0, 0, 0) })
         wy -= 10
       }
-      page.drawText(a.deadline ? a.deadline.split('-').reverse().join('.') : '–',
-        { x: SP.frist, y: kopf, size: 8, font: fontReg, color: rgb(0, 0, 0) })
-      page.drawText(STATUS_TEXT[a.status] || a.status || '',
-        { x: SP.status, y: kopf, size: 8, font: fontReg, color: rgb(0, 0, 0) })
+      for (const b of bloecke) {
+        const obenY = wy
+        for (const z of b.zeilen) {
+          page.drawText(pdfSafe(b.erledigt ? z + ' ✓' : z), { x: SP.wer, y: wy, size: 8, font: fontReg,
+              color: b.erledigt ? rgb(0.45, 0.45, 0.45) : rgb(0, 0, 0) })
+          wy -= 10
+        }
+        if (b.frist) {
+          page.drawText(pdfSafe(b.frist), { x: SP.frist, y: obenY, size: 8, font: fontReg,
+                                   color: b.erledigt ? rgb(0.45, 0.45, 0.45) : rgb(0, 0, 0) })
+        }
+      }
+      // Haben alle dieselbe Frist, steht sie einmal oben statt dreimal
+      // untereinander.
+      const eineFrist = gemeinsameFrist(a, (d) => d.split('-').reverse().join('.'))
+        || (!bloecke.length && a.deadline ? a.deadline.split('-').reverse().join('.') : '')
+      if (eineFrist || !bloecke.some(b => b.frist)) {
+        page.drawText(pdfSafe(eineFrist || '–'), { x: SP.frist, y: kopf, size: 8, font: fontReg, color: rgb(0, 0, 0) })
+      }
+      page.drawText(pdfSafe(STATUS_TEXT[a.status] || a.status || ''), { x: SP.status, y: kopf, size: 8, font: fontReg, color: rgb(0, 0, 0) })
       // Die Zeile ist so hoch wie ihre hoechste Spalte - sonst schriebe die
       // naechste Zeile in die Zustaendigen der vorigen hinein.
       y = Math.min(zy, wy, kopf - 12) - 4
@@ -276,10 +294,10 @@ export async function buildNotePdf(note, contact, projectName, logoDataUrl, clie
       x += d.width + 10
     }
     if (fussText) {
-      pg.drawText(fussText, { x: x + 2, y: 26, size: 7, font: fontReg, color: rgb(0.5, 0.5, 0.5) })
+      pg.drawText(pdfSafe(fussText), { x: x + 2, y: 26, size: 7, font: fontReg, color: rgb(0.5, 0.5, 0.5) })
     }
     const seite = `Seite ${i + 1} von ${blaetter.length}`
-    pg.drawText(seite, {
+    pg.drawText(pdfSafe(seite), {
       x: breite - MARGIN - fontReg.widthOfTextAtSize(seite, 7),
       y: 26, size: 7, font: fontReg, color: rgb(0.5, 0.5, 0.5),
     })

@@ -4,6 +4,7 @@ import {
   Paragraph, Table, TableCell, TableRow, TextRun, VerticalAlign, WidthType,
 } from 'docx'
 import { buildProtocolNo, formatDate, punktLabel, massnahmenZuPunkt, sichtbareItems } from './utils'
+import { zeilenFuerDruck, gemeinsameFrist } from './zustaendige'
 import brand from './brand'
 
 // ── HTML helpers ──────────────────────────────────────────────────────────────
@@ -85,17 +86,21 @@ function tc(text, widthPct, opts = {}) {
     width:    { size: widthPct, type: WidthType.PERCENTAGE },
     margins:  { top: 60, bottom: 60, left: 80, right: 80 },
     borders:  { top: NO_BORDER, bottom: NO_BORDER, left: NO_BORDER, right: NO_BORDER },
+    // Ein \n in einem TextRun erzeugt in Word KEINEN Umbruch, es verschwindet.
+    // Mehrere Zustaendige mit je eigener Frist stehen aber untereinander --
+    // deshalb je Zeile ein Run, ab dem zweiten mit Umbruch davor.
     children: [new Paragraph({
       alignment: alignment ?? AlignmentType.LEFT,
-      children:  [new TextRun({
-        text:    String(text ?? ''),
+      children:  String(text ?? '').split('\n').map((zeile, i) => new TextRun({
+        text:    zeile,
+        break:   i > 0 ? 1 : undefined,
         bold:    bold    ?? false,
         italic:  italic  ?? false,
         color:   BLACK,
         allCaps: allCaps ?? false,
         size:    size    ?? 20,
         font:    FONT,
-      })],
+      })),
     })],
   })
 }
@@ -403,8 +408,10 @@ async function buildContent(protocol, protocolNo) {
         { text: String(i + 1) },
         { text: punktLabel(a, items, 24) || '–' },
         a.description || '–',
-        { text: a.responsible || '–' },
-        { text: a.deadline ? formatDate(a.deadline) : '–' },
+        // Je Zustaendigem eine Zeile, seine Frist daneben -- die Spalten laufen
+        // nebeneinander (src/zustaendige.js).
+        { text: zustaendigSpalte(a) },
+        { text: fristSpalte(a) },
         { text: STATUS_LABELS[a.status] ?? a.status ?? '–', opts: { bold: true } },
         { text: a.priority ?? '–' },
       ])
@@ -548,4 +555,23 @@ export async function exportDocx(protocol, chainNo = null, logoDataUrl = null, r
   a.download     = filename
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+
+// ── Zustaendige und Fristen als Spaltentext ──────────────────────────────────
+// Mehrere Zustaendige stehen untereinander, ihre Fristen auf denselben Zeilen.
+// Haben alle dieselbe Frist, steht sie einmal.
+function zustaendigSpalte(a) {
+  const zeilen = zeilenFuerDruck(a, formatDate)
+  if (!zeilen.length) return '–'
+  return zeilen.map(z => (z.erledigt ? `${z.name} \u2713` : z.name)).join('\n')
+}
+
+function fristSpalte(a) {
+  const zeilen = zeilenFuerDruck(a, formatDate)
+  const eine = gemeinsameFrist(a, formatDate)
+  if (eine) return eine
+  if (!zeilen.length) return a.deadline ? formatDate(a.deadline) : '–'
+  if (!zeilen.some(z => z.frist)) return '–'
+  return zeilen.map(z => z.frist || '').join('\n')
 }

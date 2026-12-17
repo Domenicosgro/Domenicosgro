@@ -8,6 +8,8 @@ import { emptyAgendaItem, emptyActionItem, uid, formatDate, massnahmenZuPunkt,
          fremdAusgeblendet, FREMD_AUSGABE } from '../utils'
 import RichTextEditor, { stripHtml } from './RichTextEditor'
 import ContactAutocomplete from './ContactAutocomplete'
+import ZustaendigeFeld from './ZustaendigeFeld'
+import { zeilenFuerDruck, gemeinsameFrist } from '../zustaendige'
 import { attachmentStore } from '../attachmentStore'
 
 const isElectron = typeof window !== 'undefined' && !!window.electronAPI
@@ -119,6 +121,20 @@ function isHiddenByCollapse(items, idx, collapsed) {
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
+
+
+// Kurzform fuer die Nur-Lesen-Zeile am Punkt: "[Meier bis 20.12.2026]", bei
+// mehreren mit je eigener Frist "[Meier bis 20.12. / Schulz bis 15.01.]".
+function zustaendigKurz(task) {
+  const zeilen = zeilenFuerDruck(task, formatDate)
+  if (!zeilen.length) return task.deadline ? ` · bis ${formatDate(task.deadline)}` : ''
+  const eine = gemeinsameFrist(task, formatDate)
+  const namen = zeilen.map(z => z.name + (z.erledigt ? ' \u2713' : '')).join(' / ')
+  if (eine) return ` [${namen}] · bis ${eine}`
+  const mit = zeilen.filter(z => z.frist)
+  if (!mit.length) return ` [${namen}]`
+  return ' [' + zeilen.map(z => z.name + (z.erledigt ? ' \u2713' : '') + (z.frist ? ` bis ${z.frist}` : '')).join(' / ') + ']'
+}
 
 export default function ProtocolItems({ items, onChange, allTasks = [], onTasksChange = () => {}, readOnly, projectContacts, protocolDate }) {
   const [search,        setSearch]        = useState('')
@@ -348,6 +364,10 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
     }
     onTasksChange([...allTasks, newTask])
   }
+  // Die Zustaendigen schreiben drei Felder zusammen (src/zustaendige.js).
+  const patchTask = (taskId, felder) =>
+    onTasksChange(allTasks.map(t => (t.id === taskId ? { ...t, ...felder } : t)))
+
   const updateTask = (taskId, field, value) => {
     onTasksChange(allTasks.map(t => {
       if (t.id !== taskId) return t
@@ -956,19 +976,18 @@ export default function ProtocolItems({ items, onChange, allTasks = [], onTasksC
                                 </span>
                                 {readOnly
                                   ? <span className={`text-xs flex-1 ${taskDone ? 'line-through text-gray-400' : 'text-gray-700'}`}>
-                                      {task.description || '–'}{task.responsible ? ` [${task.responsible}]` : ''}{task.deadline ? ` · bis ${formatDate(task.deadline)}` : ''}
+                                      {task.description || '–'}{zustaendigKurz(task)}
                                     </span>
                                   : <>
                                       <input className={`input py-0.5 text-xs flex-1 ${taskDone ? 'line-through text-gray-400' : ''}`}
                                         placeholder="Aufgabe…" value={task.description}
                                         onChange={e => updateTask(task.id, 'description', e.target.value)} />
-                                      <ContactAutocomplete className={`input py-0.5 text-xs w-28 ${taskDone ? 'text-gray-400' : ''}`}
-                                        placeholder="Zuständig…" value={task.responsible}
+                                      <ZustaendigeFeld
+                                        item={task}
+                                        onPatch={(felder) => patchTask(task.id, felder)}
                                         contacts={projectContacts ?? []}
-                                        onChange={v => updateTask(task.id, 'responsible', v)} />
-                                      <input type="date" className={`input py-0.5 text-xs w-32 no-print ${taskDone ? 'text-gray-400' : ''}`}
-                                        value={task.deadline ?? ''}
-                                        onChange={e => updateTask(task.id, 'deadline', e.target.value)} />
+                                        disabled={taskDone}
+                                        klein />
                                       <button className="no-print btn-ghost p-0.5 text-red-400 hover:text-red-600 flex-shrink-0"
                                         onClick={() => removeTask(task.id)}><Trash2 size={11} /></button>
                                     </>

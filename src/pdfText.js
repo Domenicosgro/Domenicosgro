@@ -72,6 +72,20 @@ export function wrapText(text, font, fontSize, maxWidth) {
  * Für Werte ohne „·" ist das ein gewöhnlicher Umbruch – die Funktion passt
  * deshalb auch für Projektnamen, Firmen und Adressen.
  */
+/**
+ * Dasselbe, aber je Person ein Block -- damit die Frist DIESER Person neben
+ * ihrem Namen stehen kann und nicht neben dem der naechsten.
+ *
+ * Ergibt [{ zeilen: ['M. Schulz'], frist: '20.12.2026' }, ...]
+ */
+export function personenBloecke(zustaendige, font, fontSize, maxWidth) {
+  return (zustaendige || []).map(z => ({
+    zeilen: wrapText(z.name, font, fontSize, maxWidth),
+    frist:  z.frist || '',
+    erledigt: !!z.erledigt,
+  }))
+}
+
 export function personenZeilen(wert, font, fontSize, maxWidth) {
   const personen = String(wert ?? '').split('·').map(s => s.trim()).filter(Boolean)
   if (!personen.length) return []
@@ -80,4 +94,23 @@ export function personenZeilen(wert, font, fontSize, maxWidth) {
     zeilen.push(...wrapText(person, font, fontSize, maxWidth))
   }
   return zeilen
+}
+
+// Die pdf-lib-Standardschriften nutzen WinAnsi (CP1252) und brechen bei Zeichen
+// ab, die sie nicht kodieren können (Häkchen ✓, Pfeile →, Emojis, Math-Symbole …).
+// pdfSafe() ersetzt gängige Symbole durch ASCII-Äquivalente und tauscht alle
+// übrigen nicht kodierbaren Zeichen gegen '?' – so bricht die PDF-Erzeugung nie ab.
+export const PDF_CHAR_MAP = {
+  '✓': '[x]', '✔': '[x]', '☑': '[x]', '☒': '[x]', '☐': '[ ]', '✗': 'x', '✘': 'x',
+  '→': '->', '←': '<-', '↑': '^', '↓': 'v', '↩': '<-', '⇒': '=>', '➔': '->', '»': '>>', '«': '<<',
+  '≤': '<=', '≥': '>=', '≈': '~', '≠': '!=', '±': '+/-',
+  '‣': '-', '◦': '-', '∙': '-', '●': '-', '▪': '-', '■': '-', '□': '-', '★': '*', '☆': '*',
+}
+export function pdfSafe(text) {
+  if (text == null) return ''
+  let s = String(text)
+  for (const [k, v] of Object.entries(PDF_CHAR_MAP)) if (s.includes(k)) s = s.split(k).join(v)
+  // CP1252 = Latin-1 (0x00–0xFF) + einige typografische Sonderzeichen. Alles andere → '?'
+  // u-Flag: ganze Codepoints (auch Emojis) werden je zu EINEM '?' zusammengefasst.
+  return s.replace(/[^\x00-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/gu, '?')
 }

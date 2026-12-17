@@ -15,8 +15,11 @@
  * Aufruf:  npm run pruefe:notizpdf
  * Ergebnis: Rueckgabewert 1 bei Fehlern, sonst 0.
  */
+import fs from 'node:fs'
+import zlib from 'node:zlib'
 import { PDFDocument, StandardFonts } from 'pdf-lib'
-import { wrapText, personenZeilen } from '../src/pdfText.js'
+import { wrapText, personenZeilen, pdfSafe } from '../src/pdfText.js'
+import { buildNotePdf } from '../src/notePdf.js'
 
 let fehler = 0
 const pruefe = (name, ok, extra = '') => {
@@ -117,6 +120,85 @@ console.log('\nZeilenumbruch')
   pruefe('Absätze bleiben erhalten',
          wrapText('Eins\n\nZwei', font, 9, 200).filter(z => z === '').length === 1)
   pruefe('leerer Text ergibt nichts Breites', passt(wrapText('', font, 9, 50), 50, 9))
+}
+
+// ---------------------------------------------------------------------------
+// Das PDF darf nie an einem Zeichen zerbrechen
+//
+// Die Standardschriften von pdf-lib koennen nur WinAnsi (CP1252). drawText
+// wirft bei jedem anderen Zeichen eine Ausnahme - und zwar erst zur Laufzeit,
+// mitten im Erzeugen. Aufgefallen ist das am Haken hinter einem Zustaendigen,
+// der geliefert hat: Die Notiz liess sich dann gar nicht mehr als PDF
+// verschicken. Deshalb geht in notePdf.js jeder gezeichnete Text durch
+// pdfSafe().
+// ---------------------------------------------------------------------------
+{
+  console.log('\nZeichen, die WinAnsi nicht kennt')
+
+  pruefe('Haken wird zu [x]', pdfSafe('A. Weber \u2713') === 'A. Weber [x]')
+  pruefe('Pfeil wird zu ->', pdfSafe('a \u2192 b') === 'a -> b')
+  pruefe('Emoji wird zu ?', pdfSafe('\u{1F600}') === '?')
+  pruefe('Umlaute bleiben', pdfSafe('Lüftung, Grüße') === 'Lüftung, Grüße')
+  pruefe('Mittelpunkt bleibt', pdfSafe('A \u00b7 B') === 'A \u00b7 B')
+
+  const quelle = fs.readFileSync(new URL('../src/notePdf.js', import.meta.url), 'utf8')
+  const ungeschuetzt = quelle.split('\n')
+    .filter(z => z.includes('drawText(') && !z.includes('drawText(pdfSafe('))
+    .filter(z => !z.trim().startsWith('//'))
+  pruefe('jedes drawText in notePdf.js geht durch pdfSafe',
+         ungeschuetzt.length === 0, ungeschuetzt.join(' | '))
+
+  // Der eigentliche Beweis: ein Punkt mit abgehaktem Zustaendigen erzeugt
+  // wirklich ein PDF. Ohne pdfSafe bricht genau das hier ab.
+  const punkte = [
+    { id: 't1', no: 1, topic: 'Lüftung', description: 'Revisionsklappen nachweisen.',
+      status: 'offen', responsible: 'A. Weber \u00b7 B. Kurz', deadline: '2027-02-01',
+      zustaendige: [{ name: 'A. Weber', frist: '2026-12-05', erledigtAm: '2026-12-17' },
+                    { name: 'B. Kurz',  frist: '2027-02-01', erledigtAm: '' }] },
+    { id: 't2', no: 2, topic: 'Dach', description: 'Attikaanschluss prüfen.',
+      status: 'offen', responsible: 'C. Lang', deadline: '2027-03-01', zustaendige: [] },
+    { id: 't3', no: 3, topic: 'Fassade', description: 'Musterachse freigeben.',
+      status: 'offen', responsible: 'D. Roth \u00b7 E. Frank', deadline: '2027-01-20',
+      zustaendige: [{ name: 'D. Roth',  frist: '2027-01-20', erledigtAm: '' },
+                    { name: 'E. Frank', frist: '2027-01-20', erledigtAm: '' }] },
+  ]
+  const notiz = { id: 'n', subject: 'Prüfnotiz', type: 'besprechung', date: '2026-12-17',
+                  content: '<p>Text</p>', participants: [], tasks: punkte, actionItems: punkte }
+
+  let b64 = ''
+  try {
+    b64 = await buildNotePdf(notiz, null, '427 Prüfprojekt', null, null, 'quer')
+  } catch (e) {
+    b64 = ''
+    console.log('    Ausnahme:', e.message)
+  }
+  pruefe('PDF mit abgehaktem Zuständigen entsteht', b64.length > 0)
+
+  if (b64) {
+    const buf = Buffer.from(b64, 'base64')
+    const bin = buf.toString('latin1')
+    let roh = '', pos = 0
+    while (true) {
+      const a = bin.indexOf('stream\n', pos); if (a < 0) break
+      const e = bin.indexOf('\nendstream', a); if (e < 0) break
+      try { roh += zlib.inflateSync(buf.subarray(a + 7, e)).toString('latin1') } catch {}
+      pos = e + 5
+    }
+    const text = [...roh.matchAll(/<([0-9A-Fa-f]+)>\s*Tj/g)]
+      .map(m => Buffer.from(m[1], 'hex').toString('latin1'))
+
+    pruefe('abgehakter Zuständiger ist als erledigt gekennzeichnet',
+           text.includes('A. Weber [x]'), text.join(' | '))
+    pruefe('zweiter Zuständiger steht in eigener Zeile', text.includes('B. Kurz'))
+    pruefe('jede eigene Frist steht im PDF',
+           text.includes('05.12.2026') && text.includes('01.02.2027'))
+    pruefe('ein einzelner Zuständiger behält seine Frist',
+           text.includes('C. Lang') && text.includes('01.03.2027'))
+    // Gemeinsame Frist: zwei Namen, aber das Datum nur einmal.
+    pruefe('gemeinsame Frist steht nur einmal',
+           text.filter(t => t === '20.01.2027').length === 1,
+           text.filter(t => t === '20.01.2027').length + 'x')
+  }
 }
 
 console.log(fehler ? `\n${fehler} Fehler\n` : '\nAlles in Ordnung\n')

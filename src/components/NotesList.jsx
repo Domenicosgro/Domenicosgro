@@ -8,6 +8,7 @@ import RichTextEditor from './RichTextEditor'
 import NoteTasks from './NoteTasks'
 import NotizImportModal from './NotizImportModal'
 import { notizErgaenzen } from '../notizImport'
+import { zeilenFuerDruck, gemeinsameFrist } from '../zustaendige'
 import { buildNotePdf } from '../notePdf'
 import { seitenAufteilen, blattBreite, fussCss } from '../druckSeiten'
 import ContactAutocomplete from './ContactAutocomplete'
@@ -131,8 +132,8 @@ export function buildNotePrintHtml(note, contact, projectName, logoDataUrl, clie
           <td style="padding:1.5mm 2mm 1.5mm 0;border-bottom:1px solid #e5e5e5;vertical-align:top;color:#777;">${esc(String(a.no || ''))}</td>
           ${mitThema ? `<td style="padding:1.5mm 2mm;border-bottom:1px solid #e5e5e5;vertical-align:top;font-weight:bold;">${esc(a.topic || '')}</td>` : ''}
           <td style="padding:1.5mm 2mm;border-bottom:1px solid #e5e5e5;vertical-align:top;">${esc(a.description)}</td>
-          <td style="padding:1.5mm 2mm;border-bottom:1px solid #e5e5e5;vertical-align:top;overflow-wrap:anywhere;">${esc(a.responsible || '–')}</td>
-          <td style="padding:1.5mm 2mm;border-bottom:1px solid #e5e5e5;vertical-align:top;">${a.deadline ? formatDate(a.deadline) : '–'}</td>
+          <td style="padding:1.5mm 2mm;border-bottom:1px solid #e5e5e5;vertical-align:top;overflow-wrap:anywhere;">${druckZustaendig(a)}</td>
+          <td style="padding:1.5mm 2mm;border-bottom:1px solid #e5e5e5;vertical-align:top;">${druckFristen(a)}</td>
           <td style="padding:1.5mm 0 1.5mm 2mm;border-bottom:1px solid #e5e5e5;vertical-align:top;">${esc(STATUS_TEXT[a.status] || a.status || '')}</td>
         </tr>`).join('')}</tbody>
       </table>
@@ -182,6 +183,25 @@ ${fussCss()}
 </div>
 ${tasksHtml}
 </body></html>`
+}
+
+
+// ── Zuständige und Fristen im Ausdruck ───────────────────────────────────────
+// Je Person eine Zeile, die Spalten laufen nebeneinander. Haben alle dieselbe
+// Frist, steht sie einmal (src/zustaendige.js).
+function druckZustaendig(a) {
+  const zeilen = zeilenFuerDruck(a, formatDate)
+  if (!zeilen.length) return '–'
+  return zeilen.map(z => esc(z.name) + (z.erledigt ? ' \u2713' : '')).join('<br>')
+}
+
+function druckFristen(a) {
+  const eine = gemeinsameFrist(a, formatDate)
+  if (eine) return esc(eine)
+  const zeilen = zeilenFuerDruck(a, formatDate)
+  if (!zeilen.length) return a.deadline ? esc(formatDate(a.deadline)) : '–'
+  if (!zeilen.some(z => z.frist)) return '–'
+  return zeilen.map(z => esc(z.frist || '')).join('<br>')
 }
 
 function printNote(note, contact, projectName, logoDataUrl, clientLogoDataUrl, format = 'gemischt') {

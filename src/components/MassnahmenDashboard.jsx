@@ -7,6 +7,7 @@ import { ACTION_STATUSES, PRIORITIES, ACTION_ARTEN, formatDate, buildProtocolNo,
 import brand from '../brand'
 import FreimeldungBadge from './FreimeldungBadge'
 import ContactAutocomplete from './ContactAutocomplete'
+import { namenVon, trifftName, fristFuer, offenFuer, istUeberfaellig as zUeberfaellig } from '../zustaendige'
 
 const BIM_STATUS_CFG = {
   offen:       { label: 'Offen',       badge: 'bg-red-100 text-red-700 border-red-300' },
@@ -41,7 +42,9 @@ const isElectron = typeof window !== 'undefined' && !!window.electronAPI
 const todayStr   = () => new Date().toISOString().slice(0, 10)
 
 function calcOverdue(item) {
-  return !!(item.deadline && item.status !== 'erledigt' && item.deadline < todayStr())
+  // Zaehlt den Haken je Zustaendigem mit: Haben alle geliefert, ist die
+  // Massnahme nicht ueberfaellig (src/zustaendige.js).
+  return zUeberfaellig(item, todayStr())
 }
 
 // ── E-Mail-Plaintext aufbauen (mailto-Fallback) ────────────────────────────────
@@ -494,11 +497,13 @@ export default function MassnahmenDashboard({ protocols, projects, projectId, pr
     return opts.sort((a, b) => a.name.localeCompare(b.name))
   }, [allItems])
 
+  // Je Person ein Eintrag. Frueher stand hier der ganze Text des Feldes --
+  // bei zwei Zustaendigen also "Meier · Schulz" als eigene Auswahl, und
+  // weder "Meier" noch "Schulz" liess sich einzeln filtern.
   const responsibleOptions = useMemo(() => {
     const seen = new Set()
     for (const item of allItems) {
-      const r = (item.responsible || '').trim()
-      if (r) seen.add(r)
+      for (const name of namenVon(item)) seen.add(name)
     }
     return Array.from(seen).sort((a, b) => a.localeCompare(b))
   }, [allItems])
@@ -508,7 +513,7 @@ export default function MassnahmenDashboard({ protocols, projects, projectId, pr
     if (filterProject     && item._projectId !== filterProject)   return false
     if (filterStatus      && item.status !== filterStatus)         return false
     if (filterPriority    && item.priority !== filterPriority)     return false
-    if (filterResponsible && item.responsible !== filterResponsible) return false
+    if (filterResponsible && !trifftName(item, filterResponsible))  return false
     if (onlyOpen    && item.status !== 'offen' && item.status !== 'in_arbeit') return false
     if (onlyOverdue && !calcOverdue(item))                         return false
     return true
@@ -527,8 +532,22 @@ export default function MassnahmenDashboard({ protocols, projects, projectId, pr
   // E-Mail-Gruppen: Aufgaben gruppiert nach Verantwortlichem + Projekt
   const emailGroups = useMemo(() => {
     const map = new Map()
+    // Je Person eine Gruppe, nicht je Feldinhalt. Eine Massnahme mit zwei
+    // Zustaendigen erscheint in beiden Gruppen -- jeder bekommt seine eigene
+    // Mail, und darin seine eigene Frist, nicht die des anderen. Wer schon
+    // abgehakt ist, wird nicht mehr angeschrieben.
+    const paare = []
     for (const item of emailSource) {
-      const responsible = (item.responsible || '').trim() || '(kein Verantwortlicher)'
+      const namen = namenVon(item).filter(n => offenFuer(item, n))
+      if (namen.length) {
+        for (const name of namen) {
+          paare.push([name, { ...item, deadline: fristFuer(item, name) }])
+        }
+      } else if (!namenVon(item).length) {
+        paare.push(['(kein Verantwortlicher)', item])
+      }
+    }
+    for (const [responsible, item] of paare) {
       const itemProjectId   = item._projectId   || ''
       const projectName = item._projectName || 'Unbekanntes Projekt'
       const key         = `${responsible}||${itemProjectId}`

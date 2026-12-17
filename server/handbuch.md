@@ -369,13 +369,28 @@ Unterhalb der Protokollpunkte gibt es eine Maßnahmenliste.
 **Felder einer Maßnahme:**
 - **Nummer**: Automatisch vergeben
 - **Beschreibung**: Was ist zu tun?
-- **Verantwortlich**: Wer führt die Maßnahme aus?
+- **Verantwortlich**: Wer führt die Maßnahme aus? Mehrere Personen sind möglich, jede mit eigener Frist (siehe „Mehrere Zuständige mit eigenen Fristen")
 - **Frist**: Bis wann?
 - **Status**: Offen / In Arbeit / Erledigt / Verschoben
 - **Priorität**: Hoch / Mittel / Niedrig
 - **Bemerkungen**: Zusätzliche Hinweise
 
 Maßnahmen können aus Vorgänger-Protokollen übernommen werden (offene Maßnahmen werden automatisch weitergezogen).
+
+### Mehrere Zuständige mit eigenen Fristen
+Eine Maßnahme kann mehreren Personen zugewiesen werden, und jede bekommt ihren eigenen Termin. Das gilt für die Maßnahmen im Protokoll, für die Aufgaben direkt an einem Protokollpunkt und für die Punkte in Besprechungs-, Akten- und Telefonnotizen.
+
+**So geht es:** Im Feld „Zuständig" einen Namen wählen oder eintippen, daneben die Frist setzen. Unter der Zeile steht **weitere Person** — ein Klick, und es kommt eine zweite Zeile mit eigenem Namen und eigener Frist dazu. Mit dem Papierkorb neben dem Namen fliegt eine Person wieder heraus. Mit nur einer Person sieht das Feld aus wie zuvor: ein Name, ein Datum.
+
+**Abhaken je Person:** Sobald zwei oder mehr Zuständige eingetragen sind, steht hinter jedem ein Knopf **offen / erledigt**. Damit wird festgehalten, wer seinen Teil geliefert hat, ohne dass die ganze Maßnahme auf „Erledigt" gesetzt wird. Der Zustand der Maßnahme (Offen / In Arbeit / Erledigt / Verschoben) bleibt einer für alle.
+
+**Welche Frist gilt?** Für die Maßnahme als Ganzes gilt die **früheste** Frist derjenigen, die noch nicht abgehakt sind. Danach richtet sich auch, ob sie als überfällig angezeigt wird. Sind alle abgehakt, gilt sie nicht mehr als überfällig, auch wenn ein Termin verstrichen ist. Hat eine Person ihren Termin überschritten, steht hinter ihrer Zeile **überfällig** — und zwar nur bei ihr, nicht bei den anderen.
+
+**Im Ausdruck und im PDF** steht je Zuständigem eine Zeile, die Frist daneben in derselben Zeile. Haben alle denselben Termin, steht er einmal. Ein Haken ✓ hinter dem Namen zeigt, wer schon geliefert hat.
+
+**In der E-Mail an den Zuständigen** bekommt jede Person nur ihre eigene Frist genannt, nicht die der anderen. Im Maßnahmen-Dashboard erscheint eine Maßnahme mit zwei Zuständigen deshalb in beiden Gruppen, und der Filter „Verantwortlich" lässt sich auf jede Person einzeln stellen. Wer abgehakt ist, wird nicht mehr angeschrieben.
+
+**Auf der Freimeldeseite** sieht eine Firma nur die Aufgaben, die auf ihren Namen laufen, mit ihrer eigenen Frist. Was sie schon abgehakt hat, steht dort nicht mehr.
 
 ### Allgemeine Bemerkungen
 Ein freier Textbereich am Ende des Protokolls für sonstige Notizen.

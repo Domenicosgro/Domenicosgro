@@ -1,5 +1,7 @@
 import { PDFDocument, rgb, StandardFonts } from 'pdf-lib'
 import { formatDate, punktLabel, massnahmenZuPunkt, sichtbareItems } from './utils'
+import { fristAngabe } from './zustaendige'
+import { pdfSafe } from './pdfText'
 import { attachmentStore } from './attachmentStore'
 
 const STATUS_LABELS   = { offen: 'Offen', in_arbeit: 'In Arbeit', erledigt: 'Erledigt', verschoben: 'Verschoben' }
@@ -33,25 +35,6 @@ function stripHtmlForPdf(html) {
     .replace(/&#39;/g, "'")
     .replace(/\n{3,}/g, '\n\n')
     .trim()
-}
-
-// Die pdf-lib-Standardschriften nutzen WinAnsi (CP1252) und brechen bei Zeichen
-// ab, die sie nicht kodieren können (Häkchen ✓, Pfeile →, Emojis, Math-Symbole …).
-// pdfSafe() ersetzt gängige Symbole durch ASCII-Äquivalente und tauscht alle
-// übrigen nicht kodierbaren Zeichen gegen '?' – so bricht die PDF-Erzeugung nie ab.
-const PDF_CHAR_MAP = {
-  '✓': '[x]', '✔': '[x]', '☑': '[x]', '☒': '[x]', '☐': '[ ]', '✗': 'x', '✘': 'x',
-  '→': '->', '←': '<-', '↑': '^', '↓': 'v', '↩': '<-', '⇒': '=>', '➔': '->', '»': '>>', '«': '<<',
-  '≤': '<=', '≥': '>=', '≈': '~', '≠': '!=', '±': '+/-',
-  '‣': '-', '◦': '-', '∙': '-', '●': '-', '▪': '-', '■': '-', '□': '-', '★': '*', '☆': '*',
-}
-function pdfSafe(text) {
-  if (text == null) return ''
-  let s = String(text)
-  for (const [k, v] of Object.entries(PDF_CHAR_MAP)) if (s.includes(k)) s = s.split(k).join(v)
-  // CP1252 = Latin-1 (0x00–0xFF) + einige typografische Sonderzeichen. Alles andere → '?'
-  // u-Flag: ganze Codepoints (auch Emojis) werden je zu EINEM '?' zusammengefasst.
-  return s.replace(/[^\x00-\xFF€‚ƒ„…†‡ˆ‰Š‹ŒŽ‘’“”•–—˜™š›œžŸ]/gu, '?')
 }
 
 function wrapText(text, font, fontSize, maxWidth) {
@@ -289,7 +272,7 @@ export async function buildProtocolPdf(protocol, protocolNo, logoDataUrl, client
         // Zuerst der Bezug: In der Massnahmenliste steht die Massnahme ohne
         // ihren Zusammenhang da, und genau der wird beim Abarbeiten gebraucht.
         punktLabel(a, items) || null,
-        a.deadline ? `Frist: ${formatDate(a.deadline)}` : null,
+        fristAngabe(a, formatDate),
         `Status: ${STATUS_LABELS[a.status] || a.status || '–'}`,
         a.priority ? `Priorität: ${PRIORITY_LABELS[a.priority] || a.priority}` : null,
       ].filter(Boolean).join('  ·  ')

@@ -517,6 +517,10 @@ export const emptyNoteTask = () => ({
   description: '',
   responsible: '',
   deadline: '',
+  // Zuständige mit je eigener Frist: [{ name, frist, erledigtAm }].
+  // `responsible` und `deadline` werden mitgeschrieben und bleiben die Felder,
+  // die Ausdruck, E-Mail, Freimeldung und Suche lesen (src/zustaendige.js).
+  zustaendige: [],
   status: 'offen',
   priority: 'mittel',
   // Gesetzt, sobald die Aufgabe als Maßnahme in ein Protokoll übernommen
@@ -902,6 +906,10 @@ export const emptyActionItem = () => ({
   art: '',                // Art der Aufgabe: planung | ausfuehrung | ag | gp
   responsible: '',
   deadline: '',
+  // Zuständige mit je eigener Frist: [{ name, frist, erledigtAm }].
+  // `responsible` und `deadline` werden mitgeschrieben und bleiben die Felder,
+  // die Ausdruck, E-Mail, Freimeldung und Suche lesen (src/zustaendige.js).
+  zustaendige: [],
   status: 'offen',
   priority: 'mittel',
   remarks: '',

@@ -267,6 +267,7 @@ Domenicosgro/
 │   ├── pruefe-offline.js          # 42 Prüfungen: Abschrift aufs Gerät, Planseiten, Fehlertext
 │   ├── pruefe-anleitung.js        # 53 Prüfungen: „App aufs Handy", Druckblatt, Hinweis-Empfänger
 │   ├── pruefe-notizimport.js     # 72 Prüfungen: Mitschrift/Fremdprotokoll in eine Notiz
+│   ├── pruefe-zustaendige.js    # 107 Prüfungen: mehrere Zuständige mit je eigener Frist
 │   ├── pruefe-lernen.js          # 124 Prüfungen: die mitgelieferten Anleitungen UND ihre
 │   │                             #   Übereinstimmung mit dem Handbuch (= dem KI-Assistenten)
 │   └── pruefe-maengel.js          # 37 Prüfungen des Rückkanals (Mängel und Notizaufgaben)
@@ -967,6 +968,49 @@ Prüflauf deshalb festhält:
 - **Auf dem iPhone nur Safari.** Chrome legt dort kein Symbol an.
 - **Ohne VPN lädt von der Baustelle aus gar nichts.** Steht ganz oben, nicht
   als Fußnote.
+
+### Mehrere Zuständige mit je eigener Frist (17.12.2026)
+`src/zustaendige.js` (Modell und alle Regeln), `src/components/ZustaendigeFeld.jsx`
+(das Eingabefeld), Prüflauf `npm run pruefe:zustaendige` (107 Prüfungen).
+
+Eine Maßnahme im Protokoll und ein Punkt in einer Notiz können beliebig viele
+Zuständige tragen, **jeder mit eigener Frist**, und jeder lässt sich einzeln
+abhaken. Der Zustand der Maßnahme (offen / in Arbeit / erledigt) bleibt einer.
+Mängel sind bewusst **nicht** dabei: Die Mängelliste gruppiert nach Firma und
+die Mängelanzeige geht an eine Firma.
+
+**Das Feld `zustaendige` ist die Wahrheit, `responsible` und `deadline` sind
+Spiegel.** Beide werden bei jeder Änderung mitgeschrieben, weil rund zwanzig
+Stellen sie lesen (Ausdruck, PDF, Word, Excel, E-Mail, Freimeldung, Suche,
+Dashboard, Assistent). Alte Datensätze ohne Liste leiten sie beim Lesen aus
+`responsible` ab – **es musste nichts migriert werden**, und es darf auch
+künftig nichts migriert werden.
+
+Die Regeln stehen alle in `src/zustaendige.js`, nicht in der Oberfläche, damit
+sie prüfbar sind:
+
+| Funktion | Regel |
+|---|---|
+| `massgeblicheFrist` | die **früheste der noch offenen**; sind alle abgehakt, die späteste |
+| `istUeberfaellig` | falsch, sobald alle Personen abgehakt sind |
+| `trifftName` | vergleicht **je Name**, nicht den ganzen Feldtext |
+| `fristFuer` / `offenFuer` | die eigene Frist einer Person, und ob sie noch offen ist |
+| `zeilenFuerDruck` | eine Zeile je Person; die Frist bleibt leer, wenn alle dieselbe haben |
+| `fristAngabe` | „Frist: …" bei einer gemeinsamen, sonst „Fristen: A … · B … ✓" |
+
+**Ein Fehler, der vorher schon drin war:** `matchResponsible` in
+`server/index.js` verglich den **ganzen** Feldtext. Bei zwei Namen („A · B")
+wäre die Freimeldungsseite für **beide** leer gewesen. Vergleicht jetzt je
+Name; die Gegenprobe steht im Prüflauf.
+
+**PDF: jeder gezeichnete Text geht durch `pdfSafe()`.** Die Standardschriften
+von pdf-lib können nur WinAnsi und `drawText` wirft bei jedem anderen Zeichen
+eine Ausnahme – erst zur Laufzeit, mitten im Erzeugen. Der Haken hinter einem
+abgehakten Zuständigen hat genau das ausgelöst: Die Notiz ließ sich gar nicht
+mehr als PDF verschicken. `pdfSafe` wohnt jetzt in `src/pdfText.js` (vorher nur
+in `protocolPdf.js`), macht aus „✓" ein „[x]" und aus allem Unbekannten ein
+„?". `npm run pruefe:notizpdf` erzeugt dafür ein echtes PDF und liest den Text
+wieder heraus.
 
 ### In eine Notiz einlesen: Mitschrift und fremdes Protokoll (17.12.2026)
 `src/notizImport.js` (die Umwandlung), `src/components/NotizImportModal.jsx`

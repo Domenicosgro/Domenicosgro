@@ -5,6 +5,8 @@ import { emptyActionItem, ACTION_STATUSES, PRIORITIES, ACTION_ARTEN, artBadge, f
          isMirrorAction, punktLabel, massnahmeErstellt } from '../utils'
 import FreimeldungBadge from './FreimeldungBadge'
 import ContactAutocomplete from './ContactAutocomplete'
+import ZustaendigeFeld from './ZustaendigeFeld'
+import { istUeberfaellig } from '../zustaendige'
 
 function highlight(text, query) {
   if (!query || !text) return text
@@ -53,6 +55,11 @@ export default function ActionItems({ items, onChange, agendaItems = [], project
     }))
   }
 
+  // Die Zuständigen schreiben immer drei Felder zusammen: die Liste und die
+  // beiden mitgeschriebenen alten Felder (src/zustaendige.js).
+  const patch = (id, felder) =>
+    onChange(items.map(it => (it.id === id ? { ...it, ...felder } : it)))
+
   const toggleDone = (id) => {
     const item = items.find(it => it.id === id)
     if (!item) return
@@ -98,7 +105,9 @@ export default function ActionItems({ items, onChange, agendaItems = [], project
     const isBim     = kind === 'bim'
     const isReview  = kind === 'review'
     const done      = item.status === 'erledigt'
-    const isOverdue = item.deadline && !done && new Date(item.deadline) < new Date()
+    // Nicht ueberfaellig, wenn jeder Zustaendige abgehakt ist -- dafuer gibt
+    // es den Haken je Person (src/zustaendige.js).
+    const isOverdue = !done && istUeberfaellig(item)
     const isCarried = !!item.carriedFromId
 
     const borderColor = done      ? 'border-green-400'
@@ -227,27 +236,13 @@ export default function ActionItems({ items, onChange, agendaItems = [], project
         </div>
 
         {/* Row 2: responsible · deadline · priority · status */}
-        <div className="flex items-center gap-3 pl-14 flex-wrap">
-          <div className="flex items-center gap-1">
-            <User size={12} className="text-gray-400 flex-shrink-0" />
-            <ContactAutocomplete
-              className={`input py-0.5 text-xs w-36 ${done ? 'text-gray-400' : ''}`}
-              placeholder="Zuständig…"
-              value={item.responsible}
-              contacts={projectContacts}
-              onChange={v => update(item.id, 'responsible', v)}
-            />
-          </div>
-          <div className="flex items-center gap-1 no-print">
-            <Calendar size={12} className="text-gray-400 flex-shrink-0" />
-            <input
-              className={`input py-0.5 text-xs w-32 ${isOverdue ? 'border-red-400' : ''} ${done ? 'text-gray-400' : ''}`}
-              type="date"
-              value={item.deadline}
-              onChange={e => update(item.id, 'deadline', e.target.value)}
-            />
-            {isOverdue && <span className="text-red-500 text-xs font-medium">Überfällig</span>}
-          </div>
+        <div className="flex items-start gap-3 pl-14 flex-wrap">
+          <ZustaendigeFeld
+            item={item}
+            onPatch={(felder) => patch(item.id, felder)}
+            contacts={projectContacts}
+            disabled={done}
+            klein />
           <div className="flex items-center gap-1 no-print">
             <Flag size={12} className="text-gray-400 flex-shrink-0" />
             <select
